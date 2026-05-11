@@ -19,36 +19,10 @@ from scipy import integrate
 from scipy.special import ellipk, ellipkinc
 from scipy.optimize import brentq
 
-# Optional: personal figure-styling module. Falls back to matplotlib
-# defaults + a Paul-Tol-inspired palette so the script runs on any system.
-try:
-    sys.path.insert(0, '/Users/ethan/Desktop')
-    from figure_style.style import (  # noqa: E402
-        apply_style, save_figure, get_colors, TOL_COLORS, FONT_LABEL,
-    )
-except ImportError:
-    def apply_style(use_tex=False):
-        pass
-
-    def save_figure(fig, filename, dpi=300):
-        fig.savefig(filename, dpi=dpi, bbox_inches='tight')
-        plt.close(fig)
-
-    # Paul Tol "vibrant" palette — colour-blind safe.
-    TOL_COLORS = ('#0077BB', '#EE7733', '#33BBEE', '#EE3377',
-                  '#CC3311', '#009988', '#BBBBBB')
-
-    def get_colors(n):
-        return list(TOL_COLORS[:n])
-
-    FONT_LABEL = 11
-
+# ── Apply shared figure style ─────────────────────────────────────────────
+sys.path.insert(0, '/Users/ethan/Desktop')
+from figure_style.style import apply_style, save_figure, get_colors, TOL_COLORS, FONT_LABEL
 apply_style(use_tex=True)
-plt.rcParams["text.latex.preamble"] = (
-    r"\usepackage{bm}"
-    r"\renewcommand{\seriesdefault}{b}"
-    r"\boldmath"
-)
 plt.rcParams["legend.fontsize"] = FONT_LABEL * 0.9  # 10% smaller legend
 plt.rcParams["lines.linewidth"] = 2.4   # 2x default 1.2
 plt.rcParams["lines.markersize"] = 12   # 2x default 6
@@ -91,7 +65,7 @@ H_substrate = fp_params["geometry"]["H_substrate_mm"]
 # Actual punch radius is 21.456 um = 0.021456 mm
 # Linear elasticity is scale-invariant: scale all lengths by alpha, stresses unchanged
 # ============================================================================
-R_punch_actual = 0.021456  # mm (21.456 um)
+R_punch_actual = 0.010728  # mm (radius = 21.456 um diameter / 2)
 alpha_scale = R_punch_actual / R_punch_sim  # length scale factor
 print(f"Scale factor: alpha = {alpha_scale:.6f} (sim R={R_punch_sim} mm -> actual R={R_punch_actual} mm)")
 
@@ -481,6 +455,18 @@ def _save_fig(fig, filename):
 
 c = get_colors(4)  # Tol palette colours for the four data series
 
+def _subsample_even_r(r, *arrs, n=400):
+    order = np.argsort(r)
+    r_sorted = r[order]
+    arrs_sorted = [a[order] for a in arrs]
+    targets = np.linspace(r_sorted[0], r_sorted[-1], n)
+    idx = np.clip(np.searchsorted(r_sorted, targets), 0, len(r_sorted) - 1)
+    idx = np.unique(idx)
+    return (r_sorted[idx], *(a[idx] for a in arrs_sorted))
+
+fp_r_d, fp_uz_d, fp_szz_d = _subsample_even_r(fp_r, fp_uz, fp_szz)
+fr_r_d, fr_uz_d, fr_szz_d = _subsample_even_r(fr_r, fr_uz, fr_szz)
+
 # ---- Figure 1: Stress under punch (both geometries) ----
 fig, ax = plt.subplots(figsize=(10, 7))
 mask_fp = fp_r < R_punch
@@ -501,30 +487,94 @@ ax.legend(loc='lower left')
 _save_fig(fig, os.path.join(output_dir, "comparison_contact_stress.pdf"))
 
 # ---- Figure 2: Full displacement profile (both, NO indenter body) ----
-fig, ax = plt.subplots(figsize=(10, 7))
-ax.plot(fp_r, fp_uz, 'o',
-        markersize=4, alpha=0.4, color=c[0], label='Flat punch FEM')
-ax.plot(fr_r, fr_uz, 's',
-        markersize=4, alpha=0.4, color=c[1], label='Frustum FEM')
+with plt.rc_context({
+    "text.latex.preamble": (
+        r"\usepackage{bm}"
+        r"\renewcommand{\seriesdefault}{b}"
+        r"\boldmath"
+    ),
+    "font.weight": "bold",
+    "axes.labelweight": "bold",
+    "axes.titleweight": "bold",
+    "xtick.labelsize": plt.rcParams["xtick.labelsize"],
+    "ytick.labelsize": plt.rcParams["ytick.labelsize"],
+}):
+    fig, ax = plt.subplots(figsize=(10, 7))
+    ax.plot(fp_r_d, fp_uz_d, '*',
+            markersize=10, alpha=0.6, color=c[0], label='FP FEM')
+    ax.plot(fr_r_d, fr_uz_d, 's',
+            markersize=6, alpha=0.6, color=c[1], label='FEC FEM')
 
-fp_sned_full = np.zeros_like(r_anal)
-fp_sned_full[r_anal < R_punch] = -fp_D
-m_out = r_anal > R_punch
-fp_sned_full[m_out] = flat_sneddon_displacement(r_anal[m_out], fp_D, R_punch)
-ax.plot(r_anal, fp_sned_full, '-', linewidth=4, color=c[0], alpha=0.7, label='Flat Sneddon')
+    fp_sned_full = np.zeros_like(r_anal)
+    fp_sned_full[r_anal < R_punch] = -fp_D
+    m_out = r_anal > R_punch
+    fp_sned_full[m_out] = flat_sneddon_displacement(r_anal[m_out], fp_D, R_punch)
+    ax.plot(r_anal, fp_sned_full, '-', marker='^', markevery=40, markersize=10,
+            linewidth=4, color=c[2], alpha=0.85, label='FP Sneddon')
 
-fr_sned_full = np.zeros_like(r_anal)
-fr_sned_full[r_anal < R_punch] = -fr_D
-fr_sned_full[m_out] = flat_sneddon_displacement(r_anal[m_out], fr_D, R_punch)
-ax.plot(r_anal, fr_sned_full, '--', linewidth=4, color=c[1], alpha=0.7,
-        label='Frustum Sneddon (a=b)')
+    fr_sned_full = np.zeros_like(r_anal)
+    fr_sned_full[r_anal < R_punch] = -fr_D
+    fr_sned_full[m_out] = flat_sneddon_displacement(r_anal[m_out], fr_D, R_punch)
+    ax.plot(r_anal, fr_sned_full, '--', marker='D', markevery=40, markersize=10,
+            linewidth=4, color=c[3], alpha=0.85,
+            label='FEC Sneddon (a=b)')
 
-ax.axvline(R_punch, color='k', linestyle=':', alpha=0.5)
-ax.set_xlabel('Radial distance r (mm)')
-ax.set_ylabel(r'$u_z$ (mm)')
-ax.set_title(r'\textbf{Displacement Profile at Interface}')
-ax.legend()
-_save_fig(fig, os.path.join(output_dir, "comparison_displacement_profile.pdf"))
+    ax.axvline(R_punch, color='k', linestyle=':', alpha=0.5)
+    ax.set_xlabel('Radial distance r (mm)')
+    ax.set_ylabel(r'$u_z$ (mm)')
+    ax.set_title(r'\textbf{Displacement Profile at Interface}')
+    ax.legend()
+    _save_fig(fig, os.path.join(output_dir, "comparison_displacement_profile.pdf"))
+
+# ---- Figure 2 (fig1 copy): same displacement profile with 1.6x larger fonts ----
+def _scale_size(val, factor=1.6):
+    return val * factor if isinstance(val, (int, float)) else val
+
+_size_keys = ["font.size", "axes.titlesize", "axes.labelsize",
+              "xtick.labelsize", "ytick.labelsize", "legend.fontsize"]
+_big_sizes = {k: _scale_size(plt.rcParams[k]) for k in _size_keys}
+
+with plt.rc_context({
+    "text.latex.preamble": (
+        r"\usepackage{bm}"
+        r"\renewcommand{\seriesdefault}{b}"
+        r"\boldmath"
+    ),
+    "font.weight": "bold",
+    "axes.labelweight": "bold",
+    "axes.titleweight": "bold",
+    **_big_sizes,
+}):
+    # Subsample FEM scatter to 30 evenly-spaced points for the manuscript figure
+    fp_r_d30, fp_uz_d30, _ = _subsample_even_r(fp_r, fp_uz, fp_szz, n=30)
+    fr_r_d30, fr_uz_d30, _ = _subsample_even_r(fr_r, fr_uz, fr_szz, n=30)
+
+    fig, ax = plt.subplots(figsize=(10, 7))
+    ax.plot(fp_r_d30, fp_uz_d30, '*',
+            markersize=10, alpha=0.6, color=c[0], label='FP FEM')
+    ax.plot(fr_r_d30, fr_uz_d30, 's',
+            markersize=6, alpha=0.6, color=c[1], label='FEC FEM')
+
+    fp_sned_full = np.zeros_like(r_anal)
+    fp_sned_full[r_anal < R_punch] = -fp_D
+    m_out = r_anal > R_punch
+    fp_sned_full[m_out] = flat_sneddon_displacement(r_anal[m_out], fp_D, R_punch)
+    ax.plot(r_anal, fp_sned_full, '-', marker='^', markevery=40, markersize=10,
+            linewidth=4, color=c[2], alpha=0.85, label='FP Sneddon')
+
+    fr_sned_full = np.zeros_like(r_anal)
+    fr_sned_full[r_anal < R_punch] = -fr_D
+    fr_sned_full[m_out] = flat_sneddon_displacement(r_anal[m_out], fr_D, R_punch)
+    ax.plot(r_anal, fr_sned_full, '--', marker='D', markevery=40, markersize=10,
+            linewidth=4, color=c[3], alpha=0.85,
+            label='FEC Sneddon (a=b)')
+
+    ax.axvline(R_punch, color='k', linestyle=':', alpha=0.5)
+    ax.set_xlabel('Radial distance r (mm)')
+    ax.set_ylabel(r'$u_z$ (mm)')
+    ax.set_title(r'\textbf{Displacement Profile at Interface}')
+    ax.legend()
+    _save_fig(fig, os.path.join(output_dir, "comparison_displacement_profile_fig1.pdf"))
 
 # ---- Figure 3: Displacement outside punch (zoomed) ----
 fig, ax = plt.subplots(figsize=(10, 7))

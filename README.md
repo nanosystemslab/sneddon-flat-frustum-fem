@@ -10,8 +10,7 @@ The repository accompanies a chapter on linear-elastic contact mechanics
 in a finite-element course project (UH Mānoa, Nanosystems Lab). It
 reproduces all of the chapter's quantitative results — load–depth
 response, contact stress, free-surface displacement, von Mises fields,
-and the FEM-vs-Sneddon validation figures — and includes a 10× Young's
-modulus sensitivity-study variant.
+and the FEM-vs-Sneddon validation figures and tables.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.20129441.svg)](https://doi.org/10.5281/zenodo.20129441)
@@ -28,12 +27,10 @@ sneddon-flat-frustum-fem/
 ├── flat_punch.py                  # FEM: rigid flat cylindrical punch  (writes results_flat_punch/)
 ├── frustum.py                     # FEM: flat-tipped conical punch     (writes results_frustum/)
 ├── compare_punches.py             # Overlay FEM results + Sneddon analytics → results_comparison/
+├── plot_contact_stress_log.py     # Log-scale contact-stress overlay (manuscript Fig. 7)
+├── fp_fec_stress_table.py         # FP-vs-FEC analytical stress table + CSVs (manuscript Table 2)
 ├── sneddon_comparison.py          # Standalone analytical FP-vs-FEC sanity check (no FEM needed)
 ├── cone_contact_analysis.py       # Cone-side contact study: when does the frustum cone touch?
-│
-├── flat_punch_10xE.py             # Sensitivity study: same as flat_punch.py with E × 10
-├── frustum_10xE.py                # Sensitivity study: same as frustum.py with E × 10
-├── compare_punches_10xE.py        # Sensitivity-study comparison driver
 │
 ├── scripts/figures/               # Post-processing helpers (regenerate chapter figures)
 │   ├── figure1_mesh.py            #   PyVista render of the gmsh meshes (Fig. 1)
@@ -58,18 +55,17 @@ sneddon-flat-frustum-fem/
         ┌─────────────────┘          └────────────────┐
         │                                             │
   sneddon_comparison.py                       compare_punches.py
-  cone_contact_analysis.py                    compare_punches_10xE.py
+  cone_contact_analysis.py                    plot_contact_stress_log.py
+        │                                     fp_fec_stress_table.py
         │                                             ▲
         │                                             │
         │                              ┌──────────────┴──────────────┐
         │                              │                             │
         │                       flat_punch.py                  frustum.py
-        │                       flat_punch_10xE.py             frustum_10xE.py
         │                       (DOLFINx + gmsh)               (DOLFINx + gmsh)
         │                              │                             │
         │                              ▼                             ▼
         │                       results_flat_punch/          results_frustum/
-        │                       results_flat_punch_10xE/     results_frustum_10xE/
         │                              │                             │
         │                              ▼                             ▼
         │                  ┌──────────────────────────────────────────────┐
@@ -86,8 +82,8 @@ sneddon-flat-frustum-fem/
                                  results_comparison/*.png/.pdf
 ```
 
-**Data-flow contract.** The FEM drivers (`flat_punch.py`, `frustum.py`,
-and their `_10xE` siblings) own the meshing, weak-form assembly,
+**Data-flow contract.** The FEM drivers (`flat_punch.py` and
+`frustum.py`) own the meshing, weak-form assembly,
 solve, and I/O. They each write a self-describing `results_*/`
 directory containing:
 
@@ -111,9 +107,7 @@ integration. The flat punch is modelled as a uniform pressure on a
 circular contact patch; the frustum as the same flat tip plus a conical
 body. Both runs use the **same total contact force** so the analytic
 Sneddon prediction is identical at low loads (cone disengaged), which
-serves as a baseline validation. The 10× E variants repeat the entire
-pipeline with a stiffer substrate (E = 2 TPa) to check that the
-FEM-vs-Sneddon agreement is preserved under load scaling.
+serves as a baseline validation.
 
 Analytical solutions implemented here:
 
@@ -131,7 +125,7 @@ Analytical solutions implemented here:
 
 | Package | Used by | Notes |
 | --- | --- | --- |
-| `dolfinx` ≥ 0.7 | `flat_punch.py`, `frustum.py`, `*_10xE.py` | DOLFINx FEM library (mesh, fem, io) |
+| `dolfinx` ≥ 0.7 | `flat_punch.py`, `frustum.py` | DOLFINx FEM library (mesh, fem, io) |
 | `ufl` | same | Variational form language |
 | `basix` | same | Finite-element definitions |
 | `petsc4py` | same | PETSc linear-algebra backend |
@@ -173,32 +167,29 @@ Run from the repository root, in order:
 python flat_punch.py
 python frustum.py
 
-# 2. Baseline FEM + analytical comparison
+# 2. FEM + analytical comparison figures
 python compare_punches.py
+python plot_contact_stress_log.py
 
-# 3. (Optional) 10× Young's-modulus sensitivity study
-python flat_punch_10xE.py
-python frustum_10xE.py
-python compare_punches_10xE.py
-
-# 4. (Optional) standalone analytical sanity checks
+# 3. Analytical tables and standalone sanity checks
+python fp_fec_stress_table.py
 python sneddon_comparison.py
 python cone_contact_analysis.py
 
-# 5. (Optional) regenerate chapter cross-section figures
+# 4. (Optional) regenerate chapter cross-section figures
 python scripts/figures/figure1_mesh.py
 python scripts/figures/plot_displacement_crosssection.py
 python scripts/figures/plot_von_mises_crosssection.py
 python scripts/figures/make_scalebars.py
 ```
 
-`compare_punches.py` (and its `_10xE` counterpart) and
+`compare_punches.py`, `plot_contact_stress_log.py`, and
 `cone_contact_analysis.py` read JSON + NPZ written by the FEM drivers,
 so the simulations must run first. The cross-section helpers in
 `scripts/figures/` read `*.vtu` from the same `results_*/` directories.
 
-Output directories (`results_flat_punch/`, `results_frustum/`,
-`results_comparison/`, and the `_10xE` variants) are git-ignored —
+Output directories (`results_flat_punch/`, `results_frustum/`, and
+`results_comparison/`) are git-ignored —
 re-running the scripts is sufficient to regenerate everything.
 
 ## License

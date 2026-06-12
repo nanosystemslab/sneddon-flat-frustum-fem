@@ -13,9 +13,28 @@ import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 
-# ── Apply shared figure style ─────────────────────────────────────────────
-sys.path.insert(0, '/Users/ethan/Desktop')
-from figure_style.style import apply_style, save_figure, get_colors, TOL_COLORS, FONT_LABEL
+# Optional: personal figure-styling module. Falls back to matplotlib
+# defaults if `figure_style` is not on PYTHONPATH (e.g., on a fresh clone).
+try:
+    sys.path.insert(0, '/Users/ethan/Desktop')
+    from figure_style.style import apply_style, save_figure, get_colors, TOL_COLORS, FONT_LABEL  # noqa: E402
+except ImportError:
+    TOL_COLORS = ['#0077BB', '#EE7733', '#009988', '#CC3311', '#33BBEE',
+                  '#EE3377', '#BBBBBB', '#000000']
+    FONT_LABEL = 22
+
+    def apply_style(use_tex=False):
+        pass
+
+    def get_colors(n=None):
+        if n is None:
+            return list(TOL_COLORS)
+        return [TOL_COLORS[i % len(TOL_COLORS)] for i in range(n)]
+
+    def save_figure(fig, filename, dpi=300):
+        fig.savefig(filename, dpi=dpi, bbox_inches='tight')
+        plt.close(fig)
+
 apply_style(use_tex=True)
 plt.rcParams["text.latex.preamble"] = (
     r"\usepackage{bm}"

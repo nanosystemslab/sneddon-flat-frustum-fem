@@ -62,7 +62,7 @@ H_substrate = fp_params["geometry"]["H_substrate_mm"]
 
 # ============================================================================
 # SCALE FACTOR: simulation was run at convenient scale (R_punch = 0.5 mm)
-# Actual punch radius is 21.456 um = 0.021456 mm
+# Actual punch radius is 10.728 um = 0.010728 mm (face diameter 21.456 um)
 # Linear elasticity is scale-invariant: scale all lengths by alpha, stresses unchanged
 # ============================================================================
 R_punch_actual = 0.010728  # mm (radius = 21.456 um diameter / 2)
@@ -109,12 +109,12 @@ half_angle_deg = fr_params["geometry"]["half_angle_deg"]
 R_frustum_top = fr_params["geometry"]["R_frustum_top_mm"] * alpha_scale
 
 # Angle convention conversion:
-#   frustum.py uses half_angle_deg = 59.7 deg from the indenter AXIS
+#   frustum.py uses half_angle_deg = 30.0 deg from the indenter AXIS
 #   Sneddon frustum formulas use alpha = angle from the SURFACE (horizontal)
 #   alpha_surface = 90 - half_angle_from_axis
 #
 # The cone profile slope dz/dr = tan(alpha_surface) = cot(half_angle_from_axis)
-#   tan(30.3 deg) = 0.583 = 1/tan(59.7 deg) = cone rises 0.583 mm per mm outward
+#   tan(60.0 deg) = 1.732 = 1/tan(30.0 deg) = cone rises 1.732 mm per mm outward
 half_angle_from_axis_rad = np.radians(half_angle_deg)
 alpha_surface = np.pi / 2.0 - half_angle_from_axis_rad  # radians, from surface
 
@@ -570,7 +570,7 @@ with plt.rc_context({
             label='FEC Sneddon (a=b)')
 
     ax.axvline(R_punch, color='k', linestyle=':', alpha=0.5)
-    ax.set_xlabel('Radial distance r (mm)')
+    ax.set_xlabel(r'Radial distance $\rho$ (mm)')
     ax.set_ylabel(r'$u_z$ (mm)')
     ax.set_title(r'\textbf{Displacement Profile at Interface}')
     ax.legend()

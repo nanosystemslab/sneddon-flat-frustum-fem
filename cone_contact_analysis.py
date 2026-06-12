@@ -46,9 +46,9 @@ with open("results_flat_punch/simulation_parameters.json") as f:
 
 # Geometry (at simulation scale)
 b_sim = fr_params["geometry"]["R_punch_mm"]
-half_angle_from_axis = fr_params["geometry"]["half_angle_deg"]  # 59.7 deg
-alpha_surface = 90.0 - half_angle_from_axis          # 30.3 deg from surface
-tan_alpha = np.tan(np.radians(alpha_surface))         # ~0.584
+half_angle_from_axis = fr_params["geometry"]["half_angle_deg"]  # 30.0 deg
+alpha_surface = 90.0 - half_angle_from_axis          # 60.0 deg from surface
+tan_alpha = np.tan(np.radians(alpha_surface))         # ~1.732
 
 # Scale factor: simulation ran at convenient scale, rescale to actual punch size
 R_punch_actual = 0.010728  # mm (flat-tip RADIUS; 21.456 um is the face diameter)

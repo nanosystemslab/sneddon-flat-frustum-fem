@@ -155,7 +155,7 @@ def fec_stress_zz(rho, a, b, alpha, mu, nu):
             k = x / beta
             m = k**2
             if m < 0.999:
-                I_B = (1.0 / beta) * (ellipk(m) - ellipkinc(np.arcsin(beta), m))
+                I_B = ellipk(m) - ellipkinc(np.arcsin(beta), m)
             else:
                 def integrand_IB(t, _x=x, _b=beta):
                     return 1.0 / np.sqrt((t**2 - _b**2) * (t**2 - _x**2))
@@ -170,7 +170,7 @@ def fec_stress_zz(rho, a, b, alpha, mu, nu):
                                           points=[x], limit=200)
             k = beta / x
             m = k**2
-            I_B_prime = (1.0 / x) * (ellipk(m) - ellipkinc(np.arcsin(x), m))
+            I_B_prime = (beta / x) * (ellipk(m) - ellipkinc(np.arcsin(x), m))
             sigma[i] = prefactor * (I_A_prime + I_B_prime)
 
     return sigma

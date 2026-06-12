@@ -17,7 +17,7 @@ and the FEM-vs-Sneddon validation figures and tables.
 
 The DOI badge above is the **concept DOI** — it always resolves to the
 latest archived release. The version DOI for the current release
-(v0.2.2) is [10.5281/zenodo.20129442](https://doi.org/10.5281/zenodo.20129442).
+(v0.2.4) is [10.5281/zenodo.20673058](https://doi.org/10.5281/zenodo.20673058).
 
 ## Repository layout
 
@@ -211,7 +211,7 @@ analytical solutions for flat-punch and frustum nanoindentation
 ```
 
 To pin a specific archived snapshot, substitute the version DOI
-(currently `10.5281/zenodo.20129442` for v0.2.2) for the concept DOI.
+(currently `10.5281/zenodo.20673058` for v0.2.4) for the concept DOI.
 
 ## Author
 

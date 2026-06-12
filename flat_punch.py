@@ -1069,6 +1069,8 @@ params_dict = {
     "fem_results": {
         "max_displacement_mm": float(u_mag.max()),
         "max_von_mises_stress_MPa": float(von_mises.x.array.max()),
+        "max_von_mises_substrate_MPa": float(stress_substrate.max()),
+        "max_von_mises_punch_MPa": float(stress_punch.max()),
         "F_reaction_N": float(F_reaction),
         "force_balance_error_percent": float(error),
         "indentation_depth_global_mm": float(D_global),

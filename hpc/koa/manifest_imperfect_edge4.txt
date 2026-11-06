@@ -1,0 +1,10 @@
+# The frustum's contact edge around the rim at h_min = 4 nm (edge search version 2), where the
+# 8 nm mesh cannot resolve the trailing flank strip at 1 deg: the frustum only, in full contact, on
+# the meshes of tilt_1deg_h4 and tilt_0deg_h4 (same arguments), into new folders so those runs stay.
+#   sbatch --array=0-1 --cpus-per-task=40 --mem=180G --export=ALL,MANIFEST=$M hpc/koa/run_imperfect_contact.slurm
+tilt_1deg_h4_edge --tilt-deg 1 --hmin-nm 4 --band-nm 48 --punches fec --depths-nm=374.5,500,842.5
+tilt_0deg_h4_edge --half-model --hmin-nm 4 --band-nm 48 --punches fec --depths-nm=500,842.5
+# Task 2, added 2026-11-06 so panel (c) has both tilts on the 4 nm mesh (submit with --array=2):
+tilt_0.27deg_h4_edge --tilt-deg 0.27 --hmin-nm 4 --band-nm 48 --punches fec --depths-nm=101.1,500,842.5
+# Task 3, added 2026-11-06: the aligned 16 nm frustum edge with edge search version 2 (tilt_0deg_h16 used version 1; submit with --array=3):
+tilt_0deg_h16_edge --half-model --hmin-nm 16 --band-nm 100 --punches fec --depths-nm=168.5,500,842.5

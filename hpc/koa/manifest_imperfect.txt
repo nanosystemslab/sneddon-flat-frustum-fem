@@ -1,0 +1,17 @@
+# Rounded edge and tilt, meshes up to about 2 M cells: the default 20 ranks, 100 GB
+#   sbatch --array=0-14%16 --export=ALL,MANIFEST=$M hpc/koa/run_imperfect_contact.slurm
+round_r500_h16 --rounding-nm 500 --hmin-nm 16 --band-nm 24 --sharp-baseline
+round_r200_h16 --rounding-nm 200 --hmin-nm 16 --band-nm 24 --sharp-baseline
+round_r200_h8 --rounding-nm 200 --hmin-nm 8 --band-nm 24 --sharp-baseline
+round_r100_h8 --rounding-nm 100 --hmin-nm 8 --band-nm 24 --sharp-baseline
+round_r50_h8 --rounding-nm 50 --hmin-nm 8 --band-nm 24 --sharp-baseline
+round_r50_h4 --rounding-nm 50 --hmin-nm 4 --band-nm 24 --sharp-baseline
+round_r25_h4 --rounding-nm 25 --hmin-nm 4 --band-nm 24 --sharp-baseline
+tilt_0deg_h8 --half-model --hmin-nm 8 --band-nm 100 --depths-nm=168.5,500,842.5
+tilt_0.27deg_h8 --tilt-deg 0.27 --hmin-nm 8 --band-nm 100 --depths-nm=-25.3,0,25.3,50.6,101.1,168.5,500,842.5
+tilt_0.5deg_h8 --tilt-deg 0.5 --hmin-nm 8 --band-nm 100 --depths-nm=-46.8,0,46.8,93.6,168.5,187.2,500,842.5
+tilt_1deg_h8 --tilt-deg 1 --hmin-nm 8 --band-nm 100 --depths-nm=-93.6,0,93.6,168.5,187.3,374.5,500,842.5
+tilt_2deg_h8 --tilt-deg 2 --hmin-nm 8 --band-nm 100 --depths-nm=-187.3,0,168.5,187.3,374.6,500,749.3,842.5
+tilt_3deg_h8 --tilt-deg 3 --hmin-nm 8 --band-nm 100 --depths-nm=-281.1,0,168.5,281.1,500,562.2,842.5
+composite_0.27deg_r100_h8 --tilt-deg 0.27 --rounding-nm 100 --hmin-nm 8 --band-nm 60 --depths-nm=-25.3,0,25.3,50.6,101.1,168.5,500,842.5 --sharp-baseline
+composite_1deg_r100_h8 --tilt-deg 1 --rounding-nm 100 --hmin-nm 8 --band-nm 60 --depths-nm=-93.6,0,93.6,168.5,187.3,374.5,500,842.5 --sharp-baseline

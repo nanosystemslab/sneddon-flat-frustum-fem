@@ -1,0 +1,12 @@
+# Mesh refinement, round 2 (2026-10-28): the contact pressure as ring averages
+# of the nodal contact forces and the frustum's contact edge measured on 90 rays.
+# Reruns h2 and h1 under their manifest_mesh.txt names (so analyze_convergence.py
+# sees one mesh series) and adds h0.5: ~3.3 M cells, ~15 M dofs, ~110 GB.
+# Lines 0-1 fit the default allocation (20 ranks, 100 GB). Line 2 is on hold:
+# h0.5 refines the flat punch's corner, but the frustum's contact edge would still
+# sit in 3.8 nm elements; manifest_band.txt refines there at about the same cost.
+# To run it anyway, it needs a 193 GB node:
+#   sbatch --array=2 --cpus-per-task=40 --mem=180G --export=ALL,MANIFEST=$M hpc/koa/run_frustum_contact.slurm
+mesh_h2_g0.3 --L-factor 100 --hmin-nm 2 --growth 0.3 --solver gamg
+mesh_h1_g0.3 --L-factor 100 --hmin-nm 1 --growth 0.3 --solver gamg
+mesh_h0.5_g0.3 --L-factor 100 --hmin-nm 0.5 --growth 0.3 --solver gamg

@@ -1,8 +1,13 @@
-# Pure-Python dependencies for the analytical / comparison scripts.
-# The FEM scripts (flat_punch.py, frustum.py) additionally require a
-# working FEniCSx environment: dolfinx, ufl, basix, petsc4py, mpi4py.
-# These are most reliably installed via conda-forge; see README.md.
+# Pure-Python dependencies for the analytical scripts, figures and tests.
+# Every FEM script (frustum_contact.py, imperfect_contact.py, elastic_punch_contact.py,
+# punch_height_compliance.py, the mesh figures, and the legacy flat_punch.py / frustum.py)
+# also needs a FEniCSx environment: dolfinx 0.9.0 with ufl, basix, petsc4py and mpi4py,
+# most reliably from conda-forge (see README.md), or the container in hpc/koa/dolfinx-fe.def.
 numpy>=1.24
 scipy>=1.10
 matplotlib>=3.7
-gmsh>=4.11
+# The meshes, and so the cell counts in the Koa manifests and results, depend on the gmsh version.
+gmsh==4.13.1
+pytest>=7
+# Only for the legacy 3-D field figures (scripts/figures/plot_*_crosssection.py, figure1_mesh.py).
+pyvista>=0.42

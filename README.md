@@ -1,219 +1,160 @@
 # sneddon-flat-frustum-fem
 
-Finite-element (FEniCSx / DOLFINx) simulations and Sneddon analytical
-solutions for **axisymmetric indentation of an elastic half-space** by
+Analytical solutions and FEniCSx / DOLFINx finite-element models for the
+indentation of an elastic half-space by a **flat-end conical (FEC) punch**,
+or truncated cone, and by the **flat-end cylindrical punch (FP)** of the
+same face radius. The code backs the paper
 
-- a rigid **flat cylindrical punch**, and
-- a **flat-tipped cone (frustum)** indenter sharing the same flat-tip radius.
+> E. J. Rocheville and J. J. Brown, *When Does a Flat-End Conical Punch Act
+> as a Flat Punch? Analytical Criterion and Finite Element Verification with
+> Edge Rounding, Tilt, and Punch Compliance* (revision under review,
+> Journal of Materials Research).
 
-The repository accompanies a chapter on linear-elastic contact mechanics
-in a finite-element course project (UH Mānoa, Nanosystems Lab). It
-reproduces all of the chapter's quantitative results — load–depth
-response, contact stress, free-surface displacement, von Mises fields,
-and the FEM-vs-Sneddon validation figures and tables.
+It holds:
+
+- the frustum's closed form (Popov, Heß & Willert 2019, *Handbook of Contact
+  Mechanics*, §2.5.9) and the criterion along ξ = D tan α / b for when the
+  frustum's load and area stay within a given margin of the flat punch's;
+- a rigid-punch, frictionless penalty-contact 3-D FEM of both punches, with
+  its convergence studies and error budget;
+- the same FEM with a rounded edge, a tilted face, and both together;
+- an elastic (diamond) punch coupled to the substrate, and the punch's series
+  compliance against its height;
+- the no-slip frustum (handbook §2.6) as the other friction limit.
+
+The code of the submitted version (v0.2.4: bonded FEM, Sneddon derivation)
+is kept as the legacy files listed at the end.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.20129441.svg)](https://doi.org/10.5281/zenodo.20129441)
 
-The DOI badge above is the **concept DOI** — it always resolves to the
-latest archived release. The version DOI for the current release
-(v0.2.4) is [10.5281/zenodo.20673058](https://doi.org/10.5281/zenodo.20673058).
+The badge is the **concept DOI**, which always resolves to the latest
+archived release.
 
-## Repository layout
+## Layout
 
 ```
 sneddon-flat-frustum-fem/
-├── sneddon_analytical.py          # Pure-NumPy Sneddon 1965 reference solution (library)
-├── flat_punch.py                  # FEM: rigid flat cylindrical punch  (writes results_flat_punch/)
-├── frustum.py                     # FEM: flat-tipped conical punch     (writes results_frustum/)
-├── compare_punches.py             # Overlay FEM results + Sneddon analytics → results_comparison/
-├── plot_contact_stress_log.py     # Log-scale contact-stress overlay (manuscript Fig. 7)
-├── fp_fec_stress_table.py         # FP-vs-FEC analytical stress table + CSVs (manuscript Table 2)
-├── sneddon_comparison.py          # Standalone analytical FP-vs-FEC sanity check (no FEM needed)
-├── cone_contact_analysis.py       # Cone-side contact study: when does the frustum cone touch?
-│
-├── scripts/figures/               # Post-processing helpers (regenerate chapter figures)
-│   ├── figure1_mesh.py            #   PyVista render of the gmsh meshes (Fig. 1)
-│   ├── plot_displacement_crosssection.py  # y=0 slice, displacement magnitude
-│   ├── plot_von_mises_crosssection.py     # y=0 slice, von Mises stress
-│   └── make_scalebars.py          #   Standalone colorbar PNGs for ParaView panels
-│
-├── requirements.txt               # Pure-Python deps (numpy / scipy / matplotlib / gmsh)
-├── CITATION.cff                   # Citation metadata (consumed by GitHub + Zenodo)
-├── .zenodo.json                   # Zenodo deposition metadata
-├── LICENSE                        # MIT
-└── .gitignore                     # Excludes results_* and FEM output artifacts
+├── frustum_analytical.py       # handbook frustum and flat punch: D(a), F(a), pressure, displacement; xi criterion;
+│                               #   rounded edge (MDR), tilted punch, edge strain, error budget helpers
+├── no_slip_frustum.py          # the frustum with no slip (handbook Sect. 2.6.1 march)
+├── frustum_contact.py          # FEM: rigid FP and FEC, penalty contact, P2 tets, 90-degree sector (or half model)
+├── imperfect_contact.py        # FEM: the same with a rounded edge and/or a tilted face (half model for a tilt)
+├── elastic_punch_contact.py    # FEM: elastic punch coupled to the substrate (Dirichlet-Neumann, Aitken)
+├── punch_height_compliance.py  # the punch's series compliance against its height, without a contact solve
+├── analyze_convergence.py      # error budget and convergence of the Koa studies
+├── plot_contact_figures.py     # probe-scale figures of one frustum_contact.py run; shared figure style
+├── scripts/
+│   ├── figures/plot_*.py       # the paper's figures (table below)
+│   ├── imperfection_results.py # rounded and tilted FEM runs against the analytical values
+│   ├── imperfection_tables.py  # analytical numbers of the rounding, tilt, edge-strain and friction statements
+│   ├── imperfect_progress.py   # tilted and composite runs read from their Koa logs
+│   ├── elastic_vs_rigid.py     # elastic against rigid punch on the same mesh: loads, reciprocity, compliance split
+│   ├── coupling_check.py       # coarse checks of the coupling (stiff punch = rigid, force balance)
+│   ├── manuscript_numbers.py   # checks that FEM numbers quoted in the manuscript match the results
+│   ├── mesh_quality.py         # edge aspect ratios of the series meshes
+│   └── radial_displacement.py  # the substrate's radial surface displacement at the edge
+├── tests/                      # pytest suite (FEM tests use small meshes)
+├── hpc/koa/                    # container recipe, SLURM scripts and the manifests of every production run
+└── (legacy v0.2.4 files, below)
 ```
-
-## Architecture
-
-```
-                       sneddon_analytical.py
-                       (NumPy Sneddon 1965)
-                          ▲          ▲
-                          │          │
-        ┌─────────────────┘          └────────────────┐
-        │                                             │
-  sneddon_comparison.py                       compare_punches.py
-  cone_contact_analysis.py                    plot_contact_stress_log.py
-        │                                     fp_fec_stress_table.py
-        │                                             ▲
-        │                                             │
-        │                              ┌──────────────┴──────────────┐
-        │                              │                             │
-        │                       flat_punch.py                  frustum.py
-        │                       (DOLFINx + gmsh)               (DOLFINx + gmsh)
-        │                              │                             │
-        │                              ▼                             ▼
-        │                       results_flat_punch/          results_frustum/
-        │                              │                             │
-        │                              ▼                             ▼
-        │                  ┌──────────────────────────────────────────────┐
-        │                  │  simulation_parameters.json                  │
-        │                  │  interface_profile.npz                       │
-        │                  │  *.xdmf / *.h5 / *.vtu  (fields)             │
-        │                  └──────────────────────────────────────────────┘
-        │                                       │
-        ▼                                       ▼
-   Console + PNG figures             scripts/figures/*.py
-                                     (PyVista slices, colorbars)
-                                            │
-                                            ▼
-                                 results_comparison/*.png/.pdf
-```
-
-**Data-flow contract.** The FEM drivers (`flat_punch.py` and
-`frustum.py`) own the meshing, weak-form assembly,
-solve, and I/O. They each write a self-describing `results_*/`
-directory containing:
-
-| Artifact | Purpose |
-| --- | --- |
-| `simulation_parameters.json` | All inputs (geometry, material, load, mesh sizing) — single source of truth read by the comparison scripts |
-| `interface_profile.npz` | Indenter–substrate interface `(r, u_z, σ_zz)` arrays used for the FEM-vs-Sneddon overlays |
-| `*.xdmf` / `*.h5` / `*.vtu` | Displacement and von Mises fields, viewable in ParaView / PyVista |
-
-`compare_punches.py` reads only the JSON + NPZ from each results
-directory (never re-runs the FEM); the analytical curves come from
-`sneddon_analytical.py`. This keeps the comparison stage fast and
-deterministic.
-
-## Physics summary
-
-Both simulations solve **2-D axisymmetric linear elasticity** in the
-`r`–`z` plane on a steel substrate (E = 200 GPa, ν = 0.28), with
-cylindrical-coordinate strain (`ε_θθ = u_r / r`) and r-weighted
-integration. The flat punch is modelled as a uniform pressure on a
-circular contact patch; the frustum as the same flat tip plus a conical
-body. Both runs use the **same total contact force** so the analytic
-Sneddon prediction is identical at low loads (cone disengaged), which
-serves as a baseline validation.
-
-Analytical solutions implemented here:
-
-- **Flat cylindrical punch** — Sneddon (1965), Section 6a, eqs. 6.1–6.3
-  (load–depth, contact stress, surface displacement).
-- **Flat-tipped cone (frustum)** — derived from the Sneddon (1965)
-  general framework; the derivation is documented inline in
-  `compare_punches.py`.
-
-> Sneddon, I. N. (1965). *The relation between load and penetration in
-> the axisymmetric Boussinesq problem for a punch of arbitrary
-> profile.* International Journal of Engineering Science, 3, 47–57.
 
 ## Dependencies
 
-| Package | Used by | Notes |
-| --- | --- | --- |
-| `dolfinx` ≥ 0.7 | `flat_punch.py`, `frustum.py` | DOLFINx FEM library (mesh, fem, io) |
-| `ufl` | same | Variational form language |
-| `basix` | same | Finite-element definitions |
-| `petsc4py` | same | PETSc linear-algebra backend |
-| `mpi4py` | same | MPI bindings (single-rank is fine) |
-| `gmsh` ≥ 4.11 | FEM drivers + `scripts/figures/figure1_mesh.py` | Programmatic axisymmetric mesh generation |
-| `pyvista` | `scripts/figures/*.py` | 3-D slicing / VTU reading for cross-section plots |
-| `numpy` ≥ 1.24 | all | Array math |
-| `scipy` ≥ 1.10 | analytical + comparison scripts | `ellipk`, `ellipkinc`, `integrate`, `brentq` |
-| `matplotlib` ≥ 3.7 | all figure-producing scripts | TeX rendering optional |
-
-Pure-Python deps (covers the analytical / comparison / figure scripts):
+The analytical code, figures and tests need `numpy`, `scipy`, `matplotlib`,
+`gmsh` 4.13.1 and `pytest` (`requirements.txt`). Every FEM script also needs
+DOLFINx 0.9.0 with `ufl`, `basix`, `petsc4py` and `mpi4py`:
 
 ```bash
-pip install -r requirements.txt
-```
-
-For the FEM drivers, the recommended path is `conda-forge`:
-
-```bash
-conda create -n fenicsx -c conda-forge fenics-dolfinx mpich pyvista gmsh python-gmsh
+conda create -n fenicsx -c conda-forge fenics-dolfinx=0.9.0 mpich python-gmsh=4.13.1 scipy matplotlib pytest
 conda activate fenicsx
-pip install -r requirements.txt
 ```
 
-### Optional figure styling
-
-Five scripts try to import a personal styling module
-(`figure_style.style`) for fonts, the Paul-Tol palette, and a shared
-`save_figure` helper. Each import is wrapped in `try/except`: if the
-module is not on `PYTHONPATH`, the scripts fall back to Matplotlib
-defaults plus a small inline Tol palette and run unchanged.
-
-## Reproducing the figures
-
-Run from the repository root, in order:
+The production runs used the apptainer image built from
+`hpc/koa/dolfinx-fe.def` (same versions). Mesh cell counts depend on the gmsh
+version, and gmsh can build a slightly different mesh from the same arguments
+on different machines, so scripts that compare two runs check that both are on
+the same mesh.
 
 ```bash
-# 1. Baseline FEM simulations  (each writes its own results directory)
-python flat_punch.py
-python frustum.py
-
-# 2. FEM + analytical comparison figures
-python compare_punches.py
-python plot_contact_stress_log.py
-
-# 3. Analytical tables and standalone sanity checks
-python fp_fec_stress_table.py
-python sneddon_comparison.py
-python cone_contact_analysis.py
-
-# 4. (Optional) regenerate chapter cross-section figures
-python scripts/figures/figure1_mesh.py
-python scripts/figures/plot_displacement_crosssection.py
-python scripts/figures/plot_von_mises_crosssection.py
-python scripts/figures/make_scalebars.py
+python -m pytest -q tests                 # the 2-rank MPI test runs on Koa (hpc/koa/run_tests.slurm)
 ```
 
-`compare_punches.py`, `plot_contact_stress_log.py`, and
-`cone_contact_analysis.py` read JSON + NPZ written by the FEM drivers,
-so the simulations must run first. The cross-section helpers in
-`scripts/figures/` read `*.vtu` from the same `results_*/` directories.
+### Optional figure style
 
-Output directories (`results_flat_punch/`, `results_frustum/`, and
-`results_comparison/`) are git-ignored —
-re-running the scripts is sufficient to regenerate everything.
+The figure scripts use a personal styling module, `figure_style.style`, when
+the environment variable `FIGURE_STYLE_DIR` names the folder that contains
+it; otherwise they fall back to Matplotlib defaults and a small Paul Tol
+palette.
+
+## Reproducing the paper
+
+Production runs went through `hpc/koa/` (see its README): each
+`manifest_*.txt` line is one run, `<name> <arguments>`, written to
+`results_koa/<name>/` (`frustum_contact.py`) or `results_imperfect/<name>/`
+(`imperfect_contact.py`). The paper's settings are growth G = 0.3, a 12 nm
+flank strip, L = 100 b, κ0 = 1e3, and depths up to 842.5 nm (5 % mean
+contact strain). The elastic punch and the rigid run it is compared with were
+run locally:
+
+```bash
+python elastic_punch_contact.py --hmin-nm 4 --growth 0.3 --band-nm 12 --out-dir results_elastic_punch/band12_h4_g0.3
+python frustum_contact.py --L-factor 100 --hmin-nm 4 --growth 0.3 --band-nm 12 --out-dir results_frustum_contact/band12_h4_g0.3
+python scripts/elastic_vs_rigid.py results_elastic_punch/band12_h4_g0.3 results_frustum_contact/band12_h4_g0.3 \
+    | tee figures_contact/elastic_vs_rigid_h4.txt
+python punch_height_compliance.py         # before plot_imperfections.py, which reads its table
+```
+
+Then, from the repo root (outputs in `figures_contact/`):
+
+| Paper item | Command |
+|---|---|
+| ξ map | `python scripts/figures/plot_xi_map.py` |
+| FEM against the handbook | `python plot_contact_figures.py results_koa/<finest run>` |
+| Convergence | `python scripts/figures/plot_convergence.py results_koa` |
+| Error budget | `python analyze_convergence.py results_koa` |
+| Elastic punch | `python scripts/figures/plot_elastic_punch.py <elastic run> <rigid run>` |
+| Rounded edge, tilt, punch height | `python scripts/figures/plot_imperfections.py` |
+| Rounding and tilt tables | `python scripts/imperfection_results.py` |
+| Analytical statements | `python scripts/imperfection_tables.py \| tee figures_contact/imperfection_analytic.txt` |
+| Mesh slices (supplement) | `python scripts/figures/plot_mesh_slices.py` |
+| Mesh quality | `python scripts/mesh_quality.py` |
+
+The polycarbonate indentation comparison in the paper uses the FEM's tilted
+flat-punch curve from `results_imperfect/`; the code that reads the
+instrument data is not part of this repository.
+
+Result folders and `figures_contact/` are git-ignored and are regenerated by
+the commands above.
+
+## Legacy files (v0.2.4, the submitted version)
+
+`sneddon_analytical.py`, `flat_punch.py`, `frustum.py`, `compare_punches.py`,
+`plot_contact_stress_log.py`, `fp_fec_stress_table.py`,
+`sneddon_comparison.py`, `cone_contact_analysis.py` and
+`scripts/figures/{figure1_mesh,plot_displacement_crosssection,plot_von_mises_crosssection,make_scalebars}.py`
+produced the submitted results: a 3-D FEM with the punch bonded to the
+substrate, and the Sneddon (1965) analytical comparison. Nothing in the
+revision imports them. `pyvista` is needed only for the cross-section
+figures. To reproduce the submitted figures, check out tag `v0.2.4`.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE).
 
 ## Citing this code
 
-If you use these scripts in academic work, please cite the archived
-Zenodo release. A `CITATION.cff` file is included and is automatically
-picked up by GitHub's "Cite this repository" widget.
-
-**Citation (concept — always-latest):**
+Please cite the archived Zenodo release; `CITATION.cff` is read by GitHub's
+"Cite this repository".
 
 ```text
-Rocheville, E. J. (2026). sneddon-flat-frustum-fem: FEniCSx and
-analytical solutions for flat-punch and frustum nanoindentation
-[Computer software]. Zenodo. https://doi.org/10.5281/zenodo.20129441
+Rocheville, E. J. (2026). sneddon-flat-frustum-fem [Computer software].
+Zenodo. https://doi.org/10.5281/zenodo.20129441
 ```
 
-To pin a specific archived snapshot, substitute the version DOI
-(currently `10.5281/zenodo.20673058` for v0.2.4) for the concept DOI.
+To pin one archived snapshot, use that release's version DOI.
 
 ## Author
 
-Ethan Jon Rocheville — University of Hawaiʻi at Mānoa, Nanosystems Lab
+Ethan Jon Rocheville, University of Hawaiʻi at Mānoa, Nanosystems Lab.
 ORCID: [0009-0004-6667-737X](https://orcid.org/0009-0004-6667-737X)

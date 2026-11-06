@@ -22,9 +22,10 @@ from scipy.optimize import brentq
 import os
 
 # Optional: personal figure-styling module. Falls back to matplotlib
-# defaults if `figure_style` is not on PYTHONPATH (e.g., on a fresh clone).
+# defaults if `figure_style` is not importable (set FIGURE_STYLE_DIR to its parent folder).
 try:
-    sys.path.insert(0, '/Users/ethan/Desktop')
+    if os.environ.get("FIGURE_STYLE_DIR"):          # the folder that holds figure_style/
+        sys.path.append(os.environ["FIGURE_STYLE_DIR"])
     from figure_style.style import apply_style, save_figure  # noqa: E402
 except ImportError:
     def apply_style(use_tex=False):

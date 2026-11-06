@@ -1,0 +1,12 @@
+# Flank band (2026-10-28): the element size grows from the surface strip
+# b <= r <= b + 12 nm instead of the edge ring, so the frustum's contact edge
+# (a - b = 7.6 nm at 700 nm, 11.0 nm at 842.5 nm) lies in edge-sized elements
+# at every h_min; without the band it sits in elements of h_min + 3.3 nm.
+# Three levels at ratio 2 for a - b, the area change and the load ratio
+# (analyze_convergence.py: the BAND study).
+# Cells (local meshing, gmsh 4.13.1): h4 0.54 M; h2 ~1.3 M; h1 ~3.6 M (~16.6 M dofs, ~125 GB).
+# Lines 0-1 fit the default allocation (20 ranks, 100 GB); line 2 needs a 193 GB node:
+#   sbatch --array=2 --cpus-per-task=40 --mem=180G --export=ALL,MANIFEST=$M hpc/koa/run_frustum_contact.slurm
+band12_h4_g0.3 --L-factor 100 --hmin-nm 4 --growth 0.3 --band-nm 12 --solver gamg
+band12_h2_g0.3 --L-factor 100 --hmin-nm 2 --growth 0.3 --band-nm 12 --solver gamg
+band12_h1_g0.3 --L-factor 100 --hmin-nm 1 --growth 0.3 --band-nm 12 --solver gamg

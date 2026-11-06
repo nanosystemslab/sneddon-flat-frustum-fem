@@ -10,26 +10,31 @@ authors:
     orcid: "https://orcid.org/0009-0004-6667-737X"
 license: MIT
 keywords:
-  - finite-element method
+  - finite element method
   - FEniCSx
   - DOLFINx
   - nanoindentation
   - contact mechanics
-  - Sneddon
-  - axisymmetric elasticity
   - flat punch
+  - flat-end conical punch
   - frustum indenter
+  - penalty contact
+  - tilted punch
+  - rounded edge
 repository-code: "https://github.com/nanosystemslab/sneddon-flat-frustum-fem"
 abstract: >
-  Open-source FEniCSx (DOLFINx) finite-element scripts and Sneddon
-  analytical solutions for axisymmetric indentation of an elastic
-  half-space by a flat cylindrical punch and a flat-tipped cone
-  (frustum) indenter. Reproduces the load-depth response, contact
-  stress, free-surface displacement, von Mises field, and the
-  FEM-vs-analytical validation figures used in the accompanying
-  course-project chapter.
-version: "0.2.4"
-date-released: "2026-06-12"
+  FEniCSx (DOLFINx) finite-element models and analytical solutions for
+  the indentation of an elastic half-space by a flat-end conical punch
+  (frustum) and a flat cylindrical punch. Includes the frustum's
+  closed form and a criterion for when it acts as a flat punch; a
+  rigid, frictionless penalty-contact 3-D FEM with convergence studies
+  and an error budget; the same FEM with a rounded edge, a tilted
+  face, and both; an elastic diamond punch coupled to the substrate
+  and its compliance against height; and the no-slip frustum. Backs
+  the JMR revision "When Does a Flat-End Conical Punch Act as a Flat
+  Punch?".
+version: "0.3.0"
+date-released: "2026-11-06"
 doi: "10.5281/zenodo.20129441"   # concept DOI — always resolves to the latest version
 identifiers:
   - type: doi

@@ -31,8 +31,9 @@ abstract: >
   and an error budget; the same FEM with a rounded edge, a tilted
   face, and both; an elastic diamond punch coupled to the substrate
   and its compliance against height; and the no-slip frustum. Backs
-  the JMR revision "When Does a Flat-End Conical Punch Act as a Flat
-  Punch?".
+  the JMR revision "Analytical Criterion and Finite Element
+  Verification of a Flat-End Conical and Flat-End Cylindrical Punch
+  Assumption with Edge Rounding, Tilt, and Punch Compliance".
 version: "0.3.0"
 date-released: "2026-11-06"
 doi: "10.5281/zenodo.20129441"   # concept DOI — always resolves to the latest version

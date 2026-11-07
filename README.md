@@ -5,9 +5,9 @@ indentation of an elastic half-space by a **flat-end conical (FEC) punch**,
 or truncated cone, and by the **flat-end cylindrical punch (FP)** of the
 same face radius. The code backs the paper
 
-> E. J. Rocheville and J. J. Brown, *When Does a Flat-End Conical Punch Act
-> as a Flat Punch? Analytical Criterion and Finite Element Verification with
-> Edge Rounding, Tilt, and Punch Compliance* (revision under review,
+> E. J. Rocheville and J. J. Brown, *Analytical Criterion and Finite Element Verification of a Flat-End
+> Conical and Flat-End Cylindrical Punch Assumption with Edge
+> Rounding, Tilt, and Punch Compliance* (revision under review,
 > Journal of Materials Research).
 
 It holds:

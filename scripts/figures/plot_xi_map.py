@@ -124,18 +124,18 @@ def report():
 def threshold_lines(axes, xi_area, xi_load):
     for ax in axes:
         for xi in (xi_area, xi_load):
-            ax.axvline(xi, color="0.45", ls=":", lw=1.8, zorder=0)
+            ax.axvline(xi, color="0.45", ls=":", lw=3.15, zorder=0)
 
 
 def plot_load(ax, c):
     x = 1.0 + np.logspace(-7, 3, 2000)
     xi = an.xi_from_radius_ratio(x)
-    ax.plot(xi, an.load_ratio(x), color=c[0], lw=3.5, label="Exact (handbook)")
+    ax.plot(xi, an.load_ratio(x), color=c[0], lw=6.12, label="Exact (handbook)")
     grid = np.logspace(np.log10(XI_LIM[0]), np.log10(XI_LIM[1]), 400)
-    ax.plot(grid, 1.0 + grid**2 / 6.0, color=c[1], lw=3, ls="--", label=r"Flat-punch expansion, $1 + \xi^2/6$")
-    ax.plot(grid, (2.0 / np.pi) * (1.0 + grid / 2.0), color=c[2], lw=3, ls="-.",
+    ax.plot(grid, 1.0 + grid**2 / 6.0, color=c[1], lw=5.25, ls="--", label=r"Flat-punch expansion, $1 + \xi^2/6$")
+    ax.plot(grid, (2.0 / np.pi) * (1.0 + grid / 2.0), color=c[2], lw=5.25, ls="-.",
             label=r"Polynomial law, $(2/\pi)(1 + \xi/2)$")
-    ax.plot(grid, grid / np.pi, color=c[3], lw=2.5, ls=(0, (1, 1.5)), label=r"Complete cone, $\xi/\pi$")
+    ax.plot(grid, grid / np.pi, color=c[3], lw=4.38, ls=(0, (1, 1.5)), label=r"Complete cone, $\xi/\pi$")
     ax.set_yscale("log")
     ax.set_ylim(0.4, 60.0)
     ax.set_ylabel(r"$F_\mathrm{FEC}/F_\mathrm{FP}$")
@@ -149,14 +149,14 @@ def plot_excess(ax, c, pct, xi_area, xi_load):
     x = 1.0 + np.logspace(-7, 2, 2000)
     xi = an.xi_from_radius_ratio(x)
     area, load = 100.0 * (x**2 - 1.0), 100.0 * (an.load_ratio(x) - 1.0)
-    ax.plot(xi, area, color=c[0], lw=3.5, label="Contact area")
-    ax.plot(xi, load, color=c[1], lw=3.5, ls="--", label="Load at equal depth")
-    ax.axhline(1.0, color="0.45", ls=":", lw=1.8, zorder=0)
+    ax.plot(xi, area, color=c[0], lw=6.12, label="Contact area")
+    ax.plot(xi, load, color=c[1], lw=6.12, ls="--", label="Load at equal depth")
+    ax.axhline(1.0, color="0.45", ls=":", lw=3.15, zorder=0)
     ax.plot([xi_area, xi_load], [1.0, 1.0], ls="none", marker="o", ms=11, color="k", zorder=5)
     ax.annotate(rf"area $+1{pct}$ at $\xi={xi_area:.2f}$", xy=(xi_area, 1.0), xytext=(0.0062, 12.0),
-                fontsize=FONT_SMALL, arrowprops=dict(arrowstyle="-", color="0.3", lw=1.2))
+                fontsize=FONT_SMALL, arrowprops=dict(arrowstyle="-", color="0.3", lw=2.1))
     ax.annotate(rf"load $+1{pct}$ at $\xi={xi_load:.2f}$", xy=(xi_load, 1.0), xytext=(0.5, 0.12),
-                fontsize=FONT_SMALL, arrowprops=dict(arrowstyle="-", color="0.3", lw=1.2))
+                fontsize=FONT_SMALL, arrowprops=dict(arrowstyle="-", color="0.3", lw=2.1))
     ax.set_xscale("log")
     ax.set_yscale("log")
     ax.set_ylim(1e-3, 1e3)
@@ -169,7 +169,7 @@ def plot_published(ax, c, pct):
     """Horizontal bars: one row per source, solid for alpha = 30 deg, hatched for alpha = 60 deg."""
     h = 0.34
     solid = dict(color=c[0], edgecolor="none")
-    hatched = dict(facecolor="white", edgecolor=c[0], hatch="////", linewidth=1.2)
+    hatched = dict(facecolor="white", edgecolor=c[0], hatch="////", linewidth=2.1)
     label = dict(fontsize=FONT_SMALL, va="center",
                  bbox=dict(facecolor="white", edgecolor="none", pad=1.5))
 
@@ -217,7 +217,7 @@ def plot_published(ax, c, pct):
     (lo, hi) = PUBLISHED["kontomaris"]["simulated"]
     bar(y, lo, hi, **solid)
     (lo2, hi2) = PUBLISHED["kontomaris"]["domain"]
-    bar(y, lo2, hi2, facecolor="white", edgecolor=c[0], linewidth=1.2)
+    bar(y, lo2, hi2, facecolor="white", edgecolor=c[0], linewidth=2.1)
     ax.text(lo * 0.87, y, "solid: simulated; open: figure domain", ha="right", **label)
 
     ax.set_yticks([6, 5, 4, 3, 2, 1, 0])
@@ -235,6 +235,8 @@ def main(argv=None):
     (out_dir / "xi_map.txt").write_text(report())
 
     apply_style(use_tex=not args.no_tex)
+
+    plt.rcParams["lines.linewidth"] = 2.1  # 1.75x the style default; lines print at ~0.25-0.35 scale
     if not args.no_tex:
         plt.rcParams["text.latex.preamble"] = r"\usepackage{bm}\renewcommand{\seriesdefault}{b}\boldmath"
     pct = r"\%" if not args.no_tex else "%"

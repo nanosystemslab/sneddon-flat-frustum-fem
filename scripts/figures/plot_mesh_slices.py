@@ -113,7 +113,7 @@ def edge_closeups(faces, colors):
             if row == 1:
                 ax.set_xlabel(r"$\rho - b$ (nm)")
             if col == 0:
-                ax.set_ylabel(("no flank strip" if band_nm == 0 else f"{band_nm:g} nm flank strip") + "\n" + r"$z$ (nm)")
+                ax.set_ylabel(("no strip" if band_nm == 0 else f"{band_nm:g} nm strip of fine elements") + "\n" + r"$z$ (nm)")
     fig.tight_layout()
     return fig
 
@@ -143,7 +143,7 @@ def zoom_sequence(faces, colors, name="band12_h1"):
         ax.set_xlabel(r"$\rho - b$ (nm)" if small else r"$\rho$ ($\mu$m)", fontsize=FONT_SMALL)
         ax.set_ylabel(r"$z$ (nm)" if small else r"$z$ ($\mu$m)", fontsize=FONT_SMALL)
         ax.tick_params(labelsize=0.8 * FONT_SMALL)
-    fig.suptitle(rf"{band_nm:g} nm flank strip, $h_{{\min}} = {h_min:g}$ nm ({cells / 1e6:.2f} M cells): "
+    fig.suptitle(rf"{band_nm:g} nm strip of fine elements, $h_{{\min}} = {h_min:g}$ nm ({cells / 1e6:.2f} M cells): "
                  rf"each blue box is the next window; dotted $\rho = b$, dashed $a$ at {1e3 * D_LIMIT:.1f} nm",
                  fontsize=FONT_SMALL)
     fig.tight_layout()

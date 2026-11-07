@@ -56,11 +56,11 @@ def styles():
     """Diamond punches as markers, the rigid ones as lines, in the colors of plot_contact_figures."""
     c = get_colors(4)
     return {"fp": {"elastic": dict(ls="none", marker="*", ms=13, color=c[0], label="FP, diamond"),
-                   "rigid": dict(ls="-", lw=3, color=c[2], label="FP, rigid"),
-                   "shaft": dict(ls=":", lw=2.5, color=c[0])},
+                   "rigid": dict(ls="-", lw=5.25, color=c[2], label="FP, rigid"),
+                   "shaft": dict(ls=":", lw=4.38, color=c[0])},
             "fec": {"elastic": dict(ls="none", marker="s", ms=8, color=c[1], label="FEC, diamond"),
-                    "rigid": dict(ls="--", lw=3, color=c[3], label="FEC, rigid"),
-                    "shaft": dict(ls=":", lw=2.5, color=c[1])}}
+                    "rigid": dict(ls="--", lw=5.25, color=c[3], label="FEC, rigid"),
+                    "shaft": dict(ls=":", lw=4.38, color=c[1])}}
 
 
 def draw_profiles(ax, ax_edge, el_dir, rg_dir, D, letters="ab"):
@@ -85,13 +85,13 @@ def draw_profiles(ax, ax_edge, el_dir, rg_dir, D, letters="ab"):
         # (b) The punch's shortening at the ring nodes (linear between them, as the substrate sees it)
         x = 1e3 * (pe["rho_ring_um"] - b)
         keep = (x >= EDGE_NM[0] - 200.0) & (x <= EDGE_NM[1] + 30.0)
-        ax_edge.plot(x[keep], 1e3 * pe["rise_um"][keep], lw=1.5, **{**st[punch]["elastic"], "ls": "-"})
+        ax_edge.plot(x[keep], 1e3 * pe["rise_um"][keep], lw=2.62, **{**st[punch]["elastic"], "ls": "-"})
         ax_edge.axhline(1e3 * row["shaft_uniaxial_um"], **st[punch]["shaft"])
         ax_edge.text(EDGE_NM[0] + 10.0, 1e3 * row["shaft_uniaxial_um"] + 2.0, f"{punch.upper()} shaft, uniaxial",
                      color=INK, fontsize=0.7 * FONT_LABEL, va="bottom")
         if punch == "fec":
             edge = 1e3 * (row["contact_edge_um"] - b)
-            ax_edge.axvline(edge, color=st[punch]["elastic"]["color"], ls="--", lw=1.5, alpha=0.8)
+            ax_edge.axvline(edge, color=st[punch]["elastic"]["color"], ls="--", lw=2.62, alpha=0.8)
             ax_edge.text(edge - 4.0, 0.5 * (1e3 * row["shortening_edge_um"] + 1e3 * row["shaft_uniaxial_um"]),
                          f"FEC contact edge, {edge:.1f} nm", ha="right", va="center", fontsize=0.7 * FONT_LABEL,
                          color=INK)
@@ -143,7 +143,7 @@ def main(argv=None):
     el = json.loads((el_dir / "simulation_parameters.json").read_text())
     D = 1e-3 * args.depth_nm if args.depth_nm is not None else max(r["D_um"] for r in el["results"]["fp"])
     apply_style(use_tex=not args.no_tex)
-
+    plt.rcParams["lines.linewidth"] = 2.1  # 1.75x the style default; lines print at ~0.25-0.35 scale
     out = Path(args.out_dir)
     out.mkdir(parents=True, exist_ok=True)
     h = f"h{1e3 * el['mesh']['h_min_um']:g}".replace(".", "p")   # save_figure reads a dot as an extension

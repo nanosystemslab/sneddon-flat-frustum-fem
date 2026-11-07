@@ -64,7 +64,7 @@ def draw_punch_height(ax, path=PUNCH_HEIGHT_TABLE, letter=None):
         ls, marker = ("-", "*") if punch == "fp" else ("--", "s")
         alpha = 1.0 if mat == 1200.0 else 0.45
         name = "FP" if punch == "fp" else "FEC"
-        ax.plot(H, ratio, ls=ls, marker=marker, ms=12, lw=2, color=color, alpha=alpha,
+        ax.plot(H, ratio, ls=ls, marker=marker, ms=12, lw=3.5, color=color, alpha=alpha,
                 label=rf"{name}, {mat:g} GPa")
     ax.set_xlabel(r"Punch height $H/b$")
     ax.set_ylabel(r"$F/F_\mathrm{rigid}$ at equal top displacement")
@@ -142,7 +142,7 @@ def plot_rounding(out_dir):
     for D, ls, tag in zip(DEPTHS, ("--", "-"), ("1 %", "5 %")):
         for alpha, color, name in ((0.0, colors[0], "FP"), (ALPHA, colors[1], "FEC")):
             ref = [100.0 * an.rounded_solution_at_depth(D, B, alpha, 1e-3 * r, E_STAR)["F_ratio_minus_1"] for r in rho_nm]
-            ax.plot(rho_nm, ref, ls=ls, lw=2, color=color, label=rf"{name}, $\varepsilon_\mathrm{{m}} = {tag[:-2]}\%$")
+            ax.plot(rho_nm, ref, ls=ls, lw=3.5, color=color, label=rf"{name}, $\varepsilon_\mathrm{{m}} = {tag[:-2]}\%$")
     for run in finest_rounding_runs().values():
         s = summary(run)
         rho = 1e3 * s["imperfection"]["rounding_um"]
@@ -153,7 +153,7 @@ def plot_rounding(out_dir):
                     ax.plot(rho, 100.0 * (row["F_fem_uN"] / base[row["D_um"]] - 1.0), marker, color=color, ms=10, mfc="white", zorder=5)
                 elif abs(row["D_um"] - DEPTHS[1]) < 1e-6:
                     ax.plot(rho, 100.0 * (row["F_fem_uN"] / base[row["D_um"]] - 1.0), marker, color=color, ms=10, zorder=5)
-    ax.axhline(100.0 * an.solution_at_depth(DEPTHS[1], B, ALPHA, 200_000.0, NU)["F_ratio_minus_1"], color="k", ls=":", lw=1.5)
+    ax.axhline(100.0 * an.solution_at_depth(DEPTHS[1], B, ALPHA, 200_000.0, NU)["F_ratio_minus_1"], color="k", ls=":", lw=2.62)
     ax.text(11.0, 0.05, r"sharp flank, $\varepsilon_\mathrm{m} = 5\%$", fontsize=FONT_SMALL, va="bottom")
     ax.set_xscale("log")
     ax.set_yscale("symlog", linthresh=0.01, linscale=0.6)
@@ -169,13 +169,13 @@ def plot_rounding(out_dir):
     D = DEPTHS[1]
     x = np.linspace(-400.0, 60.0, 921)
     r = B + 1e-3 * x
-    ax_p.plot(x[r < B], an.fp_pressure(r[r < B], D, B, E_STAR) / E_STAR, color="k", lw=1.5, ls=":", label="sharp FP")
+    ax_p.plot(x[r < B], an.fp_pressure(r[r < B], D, B, E_STAR) / E_STAR, color="k", lw=2.62, ls=":", label="sharp FP")
     for rho, color, ls in ((100.0, colors[1], "-"), (500.0, colors[2], "-")):
         for alpha, style in ((ALPHA, ls),):
             a = an.rounded_radius_from_depth(D, B, alpha, 1e-3 * rho)
             inside = r <= a
             p = np.array([an.rounded_pressure(v, a, B, alpha, 1e-3 * rho, E_STAR) for v in r[inside]])
-            ax_p.plot(x[inside], p / E_STAR, color=color, lw=2, ls=style, label=f"FEC, {rho:g} nm edge")
+            ax_p.plot(x[inside], p / E_STAR, color=color, lw=3.5, ls=style, label=f"FEC, {rho:g} nm edge")
     finest = finest_rounding_runs()
     for rho, color in ((100, colors[1]), (500, colors[2])):
         path = REPO / "results_imperfect" / finest.get(rho, "none") / f"profile_fec_D{1e3 * D:g}nm.npz"
@@ -190,9 +190,9 @@ def plot_rounding(out_dir):
             p_mdr = lambda v: np.array([an.rounded_pressure(t, a, B, ALPHA, 1e-3 * rho, E_STAR) if t < a else 0.0
                                         for t in np.atleast_1d(v)])
             ring = an.ring_average(p_mdr, data["nodes_um"])
-            ax_p.plot(xn[keep], ring[keep] / E_STAR, "x", color="k", ms=6, mew=1.2, zorder=5)
+            ax_p.plot(xn[keep], ring[keep] / E_STAR, "x", color="k", ms=6, mew=2.1, zorder=5)
     ax_p.plot([], [], "s", color="0.4", ms=7, mfc="white", label="FEM, ring averages")
-    ax_p.plot([], [], "x", color="k", ms=6, mew=1.2, label="MDR, same rings")
+    ax_p.plot([], [], "x", color="k", ms=6, mew=2.1, label="MDR, same rings")
     ax_p.set_xlim(-400.0, 60.0)
     ax_p.set_ylim(0.0, 0.55)
     ax_p.set_xlabel(r"$\rho - b$ (nm)")
@@ -215,10 +215,10 @@ def plot_tilt(out_dir):
     k = {name: np.mean([r["F_fem_uN"] / r["D_um"] for r in rows]) for name, rows in base["results"].items()}
     k = k["fp"]
     eta = np.linspace(3.0, 30.0, 200)
-    ax.plot(eta, 1.0 - 1.0 / eta, color="k", lw=2, label=r"load, $1 - b\tan\theta/h$")
+    ax.plot(eta, 1.0 - 1.0 / eta, color="k", lw=3.5, label=r"load, $1 - b\tan\theta/h$")
     eta_full = r"begins at $h = 3b\tan\theta$"
-    ax.axvline(3.0, color="k", ls=":", lw=1.2, label=eta_full)
-    ax_a.axvline(3.0, color="k", ls=":", lw=1.2, label=eta_full)
+    ax.axvline(3.0, color="k", ls=":", lw=2.1, label=eta_full)
+    ax_a.axvline(3.0, color="k", ls=":", lw=2.1, label=eta_full)
     markers = {0.27: "o", 0.5: "s", 1.0: "D", 2.0: "^", 3.0: "v"}
     for i, deg in enumerate((0.27, 0.5, 1.0, 2.0, 3.0)):
         s = summary(f"tilt_{deg:g}deg_h16")
@@ -229,16 +229,16 @@ def plot_tilt(out_dir):
         ax_a.plot(e, [r["contact_area_rel"] for r in rows], markers[deg], color=colors[i], ms=10)
         if deg in edges:
             data = np.load(REPO / "results_imperfect" / edges[deg] / "profile_fec_D842.5nm.npz")
-            ax_e.plot(np.degrees(data["edge_theta_rad"]), 1e3 * (data["edge_um"] - B), color=colors[i], lw=2,
+            ax_e.plot(np.degrees(data["edge_theta_rad"]), 1e3 * (data["edge_um"] - B), color=colors[i], lw=3.5,
                       label=edge_label(deg, edges[deg]))
             phi = np.radians(np.linspace(0.0, 180.0, 91))
             est = np.array([1e3 * an.tilted_flank_width(p, DEPTHS[1], np.radians(deg), B, ALPHA) for p in phi])
-            ax_e.plot(np.degrees(phi), est, color=colors[i], lw=1.2, ls="--")
+            ax_e.plot(np.degrees(phi), est, color=colors[i], lw=2.1, ls="--")
     for name in sorted({aligned_edge_run(n) for n in edges.values()} - {None}):
         data = np.load(REPO / "results_imperfect" / name / "profile_fec_D842.5nm.npz")
-        ax_e.plot(np.degrees(data["edge_theta_rad"]), 1e3 * (data["edge_um"] - B), color="0.55", lw=1.5,
+        ax_e.plot(np.degrees(data["edge_theta_rad"]), 1e3 * (data["edge_um"] - B), color="0.55", lw=2.62,
                   label=edge_label(0.0, name), zorder=1)
-        ax_e.axhline(1e3 * an.tilted_flank_width(0.0, DEPTHS[1], 0.0, B, ALPHA), color="0.55", lw=1.2, ls="--", zorder=1)
+        ax_e.axhline(1e3 * an.tilted_flank_width(0.0, DEPTHS[1], 0.0, B, ALPHA), color="0.55", lw=2.1, ls="--", zorder=1)
     ax.set_xscale("log")
     ax.set_xlim(0.4, 30.0)
     ax.set_ylim(0.0, 1.05)
@@ -269,7 +269,7 @@ def plot_tilt(out_dir):
         ax_e.set_xlim(0.0, 180.0)
         ax_e.set_ylim(-5.0, 30.0)
         ax_e.grid(True, alpha=0.3)
-        ax_e.plot([], [], color="0.3", lw=1.2, ls="--", label="estimate")  # legend proxy for the dashed lines
+        ax_e.plot([], [], color="0.3", lw=2.1, ls="--", label="estimate")  # legend proxy for the dashed lines
         ax_e.legend(fontsize=FONT_SMALL, frameon=False, loc="upper right")
         ax_e.text(0.03, 0.93, "(c)", transform=ax_e.transAxes, fontsize=FONT_LABEL)
     fig.tight_layout()
@@ -283,6 +283,7 @@ def main():
     parser.add_argument("--no-tex", action="store_true")
     args = parser.parse_args()
     apply_style(use_tex=not args.no_tex)
+    plt.rcParams["lines.linewidth"] = 2.1  # 1.75x the style default; lines print at ~0.25-0.35 scale
     Path(args.out_dir).mkdir(parents=True, exist_ok=True)
     for name in args.which.split(","):
         {"punch_height": plot_punch_height, "rounding": plot_rounding, "tilt": plot_tilt}[name](args.out_dir)

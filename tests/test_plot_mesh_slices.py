@@ -35,7 +35,7 @@ def test_the_zoom_starts_from_the_whole_substrate_and_names_the_flank_strip(face
     L = pms.L_FACTOR * pms.fc.B_FLAT
     assert fig.axes[0].get_title() == rf"whole substrate, {L:.0f} $\mu$m"
     text = all_text(fig)
-    assert any(t.startswith("12 nm flank strip") for t in text)
+    assert any(t.startswith("12 nm strip of fine elements") for t in text)
     assert not any("band" in t or "whole face" in t for t in text)
     plt.close(fig)
 
@@ -43,6 +43,6 @@ def test_the_zoom_starts_from_the_whole_substrate_and_names_the_flank_strip(face
 def test_the_edge_closeups_name_the_flank_strip(faces):
     fig = pms.edge_closeups(faces, pms.get_colors(4))
     ylabels = [ax.get_ylabel().split("\n")[0] for ax in fig.axes if ax.get_ylabel()]
-    assert ylabels == ["no flank strip", "12 nm flank strip"]
+    assert ylabels == ["no strip", "12 nm strip of fine elements"]
     assert not any("band" in t for t in all_text(fig))
     plt.close(fig)

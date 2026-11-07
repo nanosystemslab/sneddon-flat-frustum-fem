@@ -146,10 +146,10 @@ def series_styles():
     """The paper's series: FEM values as markers, analytical solutions as lines."""
     c = get_colors(4)
     return {"fp": {"fem": dict(ls="none", marker="*", ms=13, color=c[0], alpha=0.75, label="FP FEM"),
-                   "analytical": dict(ls="-", lw=3, marker="^", ms=10, markevery=0.12, color=c[2],
+                   "analytical": dict(ls="-", lw=5.25, marker="^", ms=10, markevery=0.12, color=c[2],
                                       label="FP analytical")},
             "fec": {"fem": dict(ls="none", marker="s", ms=8, color=c[1], alpha=0.75, label="FEC FEM"),
-                    "analytical": dict(ls="--", lw=3, marker="D", ms=9, markevery=0.12, color=c[3],
+                    "analytical": dict(ls="--", lw=5.25, marker="D", ms=9, markevery=0.12, color=c[3],
                                        label="FEC analytical")}}
 
 
@@ -198,7 +198,7 @@ def plot_displacement(run_dir, summary, D, styles, axes=None, letters="ab"):
         ax_edge.plot(x_line, -1e3 * analytical_displacement(punch, b + 1e-3 * x_line, D, b, alpha),
                      **styles[punch]["analytical"])
         ax_edge.plot(x[edge], uz[edge], **styles[punch]["fem"])
-    ax_edge.plot(x_line, -1e3 * (D - an.profile(b + 1e-3 * x_line, b, alpha)), color="0.45", lw=1.5, zorder=0)
+    ax_edge.plot(x_line, -1e3 * (D - an.profile(b + 1e-3 * x_line, b, alpha)), color="0.45", lw=2.62, zorder=0)
     ax_edge.annotate("frustum surface", (35.0, -1e3 * D + 35.0 / np.tan(alpha)), xytext=(4.0, -1e3 * D + 62.0),
                      fontsize=0.7 * FONT_LABEL, color="0.3", arrowprops=dict(arrowstyle="-", color="0.45"))
 
@@ -284,7 +284,7 @@ def plot_load_depth(summary, styles):
     ax.set_ylabel(r"Load $F$ (mN)")
     ax.legend(loc="upper left", bbox_to_anchor=(0.06, 1.0))
     errors = 100 * np.array([row["F_error_rel"] for rows in summary["results"].values() for row in rows])
-    ax_err.axhline(0.0, color="k", lw=1)
+    ax_err.axhline(0.0, color="k", lw=1.75)
     ax_err.set_ylim(1.3 * min(errors.min(), 0.0), 1.3 * max(errors.max(), 0.0))
     ax_err.set_xlabel(r"Depth $D$ (nm)")
     ax_err.set_ylabel(r"$F_{\mathrm{FEM}}/F_{\mathrm{analytical}} - 1$ ($\%$)")
@@ -343,6 +343,7 @@ def main(argv=None):
     summary = load_summary(args.run_dir)
     D = profile_depth(summary, args.depth_nm)
     apply_style(use_tex=not args.no_tex)
+    plt.rcParams["lines.linewidth"] = 2.1  # 1.75x the style default; lines print at ~0.25-0.35 scale
     if not args.no_tex:
         plt.rcParams["text.latex.preamble"] = r"\usepackage{bm}\renewcommand{\seriesdefault}{b}\boldmath"
     os.makedirs(args.out_dir, exist_ok=True)

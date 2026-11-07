@@ -27,7 +27,7 @@ from plot_contact_figures import apply_style, save_figure, get_colors, FONT_LABE
 
 FONT_SMALL = round(0.82 * FONT_LABEL)
 H_MAX_NM = 4.0
-FAMILIES = (("no flank strip", ac.MESH, 0, "o"), ("12 nm flank strip", ac.BAND, 1, "s"))
+FAMILIES = (("no strip", ac.MESH, 0, "o"), ("12 nm strip of fine elements", ac.BAND, 1, "s"))
 
 
 def parse_args(argv=None):
@@ -54,8 +54,8 @@ def with_limit(ax, h_nm, y, color, marker):
     limit, p = ac.power_law_limit(h_nm[-3:], y[-3:])
     C = (y[-1] - limit) / h_nm[-1]**p
     hh = np.linspace(0.0, h_nm[0], 200)
-    ax.plot(hh, limit + C * hh**p, color=color, lw=1.5, alpha=0.8)
-    ax.plot([0.0], [limit], marker=marker, ms=12, mfc="white", mec=color, mew=2.5, ls="none", clip_on=False)
+    ax.plot(hh, limit + C * hh**p, color=color, lw=2.62, alpha=0.8)
+    ax.plot([0.0], [limit], marker=marker, ms=12, mfc="white", mec=color, mew=4.38, ls="none", clip_on=False)
     return limit, p
 
 
@@ -72,6 +72,8 @@ def main(argv=None):
     eq_ab, eq_ratio = handbook(D_eq, b, alpha)
 
     apply_style(use_tex=True)
+
+    plt.rcParams["lines.linewidth"] = 2.1  # 1.75x the style default; lines print at ~0.25-0.35 scale
     c = get_colors(4)
     fig, (ax_a, ax_r) = plt.subplots(1, 2, figsize=(17, 7))
     limits = {"a": [], "r": []}
@@ -80,7 +82,7 @@ def main(argv=None):
         _, sd = ac.series(runs, "h_min_um", study, "fec", D, "contact_edge_sd_um")
         h_nm, edge, sd = finest(h, edge, sd)
         ax_a.errorbar(h_nm, 1e3 * (edge - b), yerr=1e3 * sd, color=c[ci], marker=marker, ms=11, ls="none",
-                      capsize=6, lw=2, label=label)
+                      capsize=6, lw=3.5, label=label)
         if len(h_nm) >= 3:
             limits["a"].append(f"{label}: {with_limit(ax_a, h_nm, 1e3 * (edge - b), c[ci], marker)[0]:.2f} nm")
         h, F_fp = ac.series(runs, "h_min_um", study, "fp", D, "F_fem_uN")
@@ -91,8 +93,8 @@ def main(argv=None):
             limits["r"].append(rf"{label}: {with_limit(ax_r, h_nm, ratio, c[ci], marker)[0]:.4f}\,\%")
 
     for ax, hb, eq in ((ax_a, hb_ab, eq_ab), (ax_r, hb_ratio, eq_ratio)):
-        ax.axhline(hb, color=c[3], ls="--", lw=2.5)
-        ax.axhline(eq, color="k", ls=":", lw=2.5)
+        ax.axhline(hb, color=c[3], ls="--", lw=4.38)
+        ax.axhline(eq, color="k", ls=":", lw=4.38)
         ax.set_xlim(-0.15, H_MAX_NM + 0.3)
         ax.set_xlabel(r"$h_{\min}$ (nm)")
         ax.grid(True, alpha=0.3)
@@ -107,8 +109,8 @@ def main(argv=None):
                     va=va, fontsize=FONT_SMALL, linespacing=1.3)
 
     handles, labels = ax_a.get_legend_handles_labels()
-    handles += [plt.Line2D([], [], color=c[3], ls="--", lw=2.5), plt.Line2D([], [], color="k", ls=":", lw=2.5),
-                plt.Line2D([], [], color="0.3", lw=1.5, marker="o", mfc="white", mec="0.3", ms=10)]
+    handles += [plt.Line2D([], [], color=c[3], ls="--", lw=4.38), plt.Line2D([], [], color="k", ls=":", lw=4.38),
+                plt.Line2D([], [], color="0.3", lw=2.62, marker="o", mfc="white", mec="0.3", ms=10)]
     labels += [rf"handbook at $D = {1e3 * D:g}$ nm",
                rf"handbook at $D' = {1e3 * D_eq:.1f}$ nm (same flat-punch load as the FEM)",
                r"power law through the finest three, to its limit at $h_{\min} = 0$"]

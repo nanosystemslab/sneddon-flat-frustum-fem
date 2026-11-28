@@ -1,0 +1,5 @@
+# Section 2.4 elastic punch with the probe datasheet diamond (TI-0177: E = 1140 GPa, nu = 0.07), H = 2b.
+# Same meshes and depths as the 1200 GPa / 0.2 runs in results_elastic_punch/band12_*.
+band12_h8_g0.3_dia1140 --hmin-nm 8 --growth 0.3 --band-nm 12 --E-punch-gpa 1140 --nu-punch 0.07
+band12_h4_g0.3_dia1140 --hmin-nm 4 --growth 0.3 --band-nm 12 --E-punch-gpa 1140 --nu-punch 0.07
+band12_h8_g0.3_E3GPa_dia1140 --hmin-nm 8 --growth 0.3 --band-nm 12 --E-punch-gpa 1140 --nu-punch 0.07 --E-substrate-gpa 3 --depths-nm 842.5

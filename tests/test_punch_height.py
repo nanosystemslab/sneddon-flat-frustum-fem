@@ -1,8 +1,4 @@
-"""
-The diamond punch's series compliance against its height (punch_height_compliance.py),
-on coarse meshes: its load weights from the flat punch's exact pressure, and its limits
-from uniaxial compression. The coupled runs give the reference at H = 2 b.
-"""
+"""Tests for punch_height_compliance.py on coarse meshes (exact FP pressure, uniaxial limits)."""
 
 import numpy as np
 import pytest
@@ -33,9 +29,9 @@ def test_shaft_compliance_is_uniaxial_compression(punch):
     assert ph.shaft_compliance(punch, 2.0, E) == pytest.approx(2.0 * B / (np.pi * E * B * R), rel=1e-14)
 
 
-@pytest.mark.parametrize("punch,reference", [("fp", 0.053727e-6), ("fec", 0.028635e-6)])
+@pytest.mark.parametrize("punch,reference", [("fp", 0.056664e-6), ("fec", 0.030829e-6)])
 def test_two_b_punch_reproduces_the_coupled_compliance(punch, reference):
-    # Coarse mesh; the 4 nm coupled runs give 0.053727 and 0.028635 nm/mN
+    # Coarse mesh; the 4 nm coupled runs (datasheet diamond, 1140 GPa, nu 0.07) give 0.056664 and 0.030829 nm/mN
     res = ph.series_compliance(punch, 2.0, E, NU, h_min=0.1, growth=0.6, h_max_factor=0.1, solver="mumps")
     assert res["C_um_per_uN"] == pytest.approx(reference, rel=0.03)
 

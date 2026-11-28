@@ -1,15 +1,7 @@
 """
-The figures on a real probe's departures from the ideal rigid, sharp, aligned punch:
+Figures of a real probe's departures from the ideal punch: punch height, rounded edge and tilt (punch_height, rounding, tilt).
 
-  punch_height.pdf/png  diamond punch's load against its height on steel, from
-                        figures_contact/punch_height_compliance.txt
-  rounding.pdf/png      rounded edge: load change against the sharp flat punch, and the edge pressure,
-                        from results_imperfect/round_*
-  tilt.pdf/png          tilted face: load and contact area against the depth from first contact
-                        (h_min = 16 nm), and the frustum's contact edge around the rim from the runs
-                        at h_min <= 8 nm once they exist (edge_runs), from results_imperfect/tilt_*
-
-Run from the repo root:
+Usage (from the repo root):
     python scripts/figures/plot_imperfections.py [--which punch_height,rounding,tilt] [--out-dir figures_contact]
 """
 import argparse
@@ -55,19 +47,22 @@ def read_punch_height(path=PUNCH_HEIGHT_TABLE):
     return rows
 
 
+DIAMOND_GPA = 1140.0    # the probe datasheet's diamond (Bruker TI-0177), as in elastic_punch_contact.py
+
+
 def draw_punch_height(ax, path=PUNCH_HEIGHT_TABLE, letter=None):
     """The diamond punch's load against its height on steel, into ax; letter labels the panel."""
     colors = get_colors(4)
     for (mat, punch), pts in read_punch_height(path).items():
+        if mat != DIAMOND_GPA:
+            continue
         H, ratio = np.array(pts).T
         color = colors[0] if punch == "fp" else colors[1]
         ls, marker = ("-", "*") if punch == "fp" else ("--", "s")
-        alpha = 1.0 if mat == 1200.0 else 0.45
         name = "FP" if punch == "fp" else "FEC"
-        ax.plot(H, ratio, ls=ls, marker=marker, ms=12, lw=3.5, color=color, alpha=alpha,
-                label=rf"{name}, {mat:g} GPa")
+        ax.plot(H, ratio, ls=ls, marker=marker, ms=12, lw=3.5, color=color, label=name)
     ax.set_xlabel(r"Punch height $H/b$")
-    ax.set_ylabel(r"$F/F_\mathrm{rigid}$ at equal top displacement")
+    ax.set_ylabel(r"$F/F_\mathrm{rigid}$" + "\n" + "at equal top displacement")
     ax.set_xlim(0, 10.5)
     ax.set_ylim(0.4, 1.0)
     ax.grid(True, alpha=0.3)
@@ -96,11 +91,8 @@ def finest_rounding_runs():
 
 def edge_runs(results=REPO / "results_imperfect", max_h_nm=8):
     """
-    For the frustum's contact edge around the rim: the finished tilted run with the smallest
-    h_min at each tilt, among runs at h_min <= max_h_nm with a profile at 842.5 nm, {tilt: run name}.
-    The flank contact there is about 11 nm, which coarser meshes do not resolve. Runs from
-    edge search version 1 (no "edge_search" key) could miss a flank strip, so they are left out.
-    A folder tilt_*deg_h*_edge is a frustum-only rerun on that mesh, kept beside the old run.
+    Finest finished tilted run per tilt at h_min <= max_h_nm with a profile at 842.5 nm, {tilt: run name}.
+    Edge search v1 runs (no "edge_search" key) are skipped: they could miss a flank strip.
     """
     runs = {}
     for path in Path(results).glob("tilt_*deg_h*"):
@@ -119,8 +111,7 @@ def edge_runs(results=REPO / "results_imperfect", max_h_nm=8):
 
 
 def aligned_edge_run(name, results=REPO / "results_imperfect"):
-    """The aligned half model on the same mesh as the tilted run name, of the same folder kind,
-    if it finished with edge search version 2 and has a profile at 842.5 nm; else None."""
+    """Aligned half model on the same mesh as tilted run name (edge search v2, profile at 842.5 nm), else None."""
     m = re.fullmatch(r"tilt_[\d.]+deg_h(\d+)(_edge)?", name)
     path = Path(results) / f"tilt_0deg_h{m.group(1)}{m.group(2) or ''}"
     summary = path / "simulation_parameters.json"
@@ -163,7 +154,10 @@ def plot_rounding(out_dir):
     ax.set_xlabel(r"Edge radius (nm)")
     ax.set_ylabel(r"$F/F_\mathrm{FP,\,sharp} - 1$ (\%)" if plt.rcParams["text.usetex"] else r"$F/F_\mathrm{FP,\,sharp} - 1$ (%)")
     ax.grid(True, alpha=0.3, which="both")
-    ax.legend(fontsize=FONT_SMALL, frameon=False, loc="upper right", bbox_to_anchor=(1.02, 0.79), ncol=2, columnspacing=0.8, handlelength=1.4, handletextpad=0.4)
+    handles, labels = ax.get_legend_handles_labels()
+    order = sorted(range(len(labels)), key=lambda i: ("5" not in labels[i], i))       # the 5 % curves first
+    ax.legend([handles[i] for i in order], [labels[i] for i in order], fontsize=FONT_SMALL, frameon=False,
+              loc="upper left", bbox_to_anchor=(0.6, 0.77), handlelength=1.4, handletextpad=0.4)
     ax.text(0.97, 0.95, "(a)", transform=ax.transAxes, ha="right", va="top", fontsize=FONT_LABEL)
 
     D = DEPTHS[1]
@@ -184,8 +178,7 @@ def plot_rounding(out_dir):
             xn = 1e3 * (data["nodes_um"] - B)
             keep = (xn > -400.0) & (xn < 60.0)
             ax_p.plot(xn[keep], data["p_ring_MPa"][keep] / E_STAR, "s", color=color, ms=7, mfc="white", zorder=4)
-            # The FEM pressures are hat-weighted ring averages; the MDR's averages over the same
-            # rings are what they should match, most visibly where a ring straddles the contact edge
+            # FEM pressures are hat-weighted ring averages, so compare with the MDR averaged over the same rings
             a = an.rounded_radius_from_depth(D, B, ALPHA, 1e-3 * rho)
             p_mdr = lambda v: np.array([an.rounded_pressure(t, a, B, ALPHA, 1e-3 * rho, E_STAR) if t < a else 0.0
                                         for t in np.atleast_1d(v)])
@@ -264,7 +257,7 @@ def plot_tilt(out_dir):
                 title="full contact", title_fontsize=FONT_SMALL, alignment="left")
     ax_a.text(0.97, 0.06, "(b)", transform=ax_a.transAxes, ha="right", fontsize=FONT_LABEL)
     if edges:
-        ax_e.set_xlabel(r"Azimuth from the leading edge, $\varphi$ ($^\circ$)")
+        ax_e.set_xlabel(r"Azimuth $\varphi$ ($^\circ$)")  # from the leading edge, as in the nomenclature
         ax_e.set_ylabel(r"FEC contact edge $a(\varphi) - b$ (nm)")
         ax_e.set_xlim(0.0, 180.0)
         ax_e.set_ylim(-5.0, 30.0)

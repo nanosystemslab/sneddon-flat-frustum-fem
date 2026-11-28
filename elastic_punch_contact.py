@@ -1,39 +1,11 @@
 """
-Elastic (diamond) frustum (flat-ended cone, FEC) and cylindrical flat punch
-(FP) pressed into the elastic substrate of frustum_contact.py, with the same
-frictionless, non-bonded penalty contact, on a 90-degree sector of quadratic
-tetrahedra at the nanoindenter probe scale.
+Elastic (diamond) FEC and FP punches on the substrate of frustum_contact.py,
+coupled through ring-averaged contact forces and shortening (Dirichlet-Neumann
+with Aitken relaxation). Units: um, uN, MPa.
 
-Same structure as frustum_contact.py:
-    mesh -> governing equations -> boundary conditions -> solver -> post-processing
-
-Changes from frustum_contact.py (JMR revision, Reviewer 3 item 2):
-  - The punch is meshed and elastic (diamond, E = 1200 GPa, nu = 0.2, as in
-    the submitted model), 2b tall, its top pushed down uniformly as if by a
-    rigid shaft. It is solved in the shaft's frame, u_z = 0 on its top, so
-    its lower surface rises by the punch's own shortening c.
-  - Contact is the substrate's penalty condition of frustum_contact.py, with
-    the punch surface lowered by the top displacement and raised by c. The
-    gap is measured vertically in the reference configuration and tangential
-    displacements are neglected, as in the half-space theory and the rigid runs.
-  - The two bodies exchange ring averages (the hat functions of ring_nodes):
-    the substrate's contact force on each ring loads the punch, and the
-    punch's shortening averaged over each ring shapes the substrate's
-    obstacle. The two transfers are work conjugate, sum_k F_k c_k = sum_i f_i u_i.
-  - The two solves alternate until they agree (solve_coupled): the substrate
-    as the rigid-punch problem with the punch surface raised by the current
-    shortening, then the punch under the substrate's contact forces, each
-    update of the shortening relaxed by Aitken's factor (Kuttler & Wall 2008).
-  - The depth sweep reports the top displacement split into the substrate's
-    indentation and the punch's shortening, for Reviewer 3 item 2.
-
-Units: um, uN, MPa.
-
-Run (local or Koa, serial or MPI):
-    python elastic_punch_contact.py --hmin-nm 8 --growth 0.3 --band-nm 12 --out-dir results_elastic_punch/band12_h8
+Usage: python elastic_punch_contact.py --hmin-nm 8 --growth 0.3 --band-nm 12 --out-dir results_elastic_punch/band12_h8
 """
 
-# === Cell 1: Imports and Setup ===
 import argparse
 import json
 import os
@@ -57,13 +29,10 @@ import frustum_analytical as an
 import frustum_contact as fc
 from frustum_contact import ALPHA, B_FLAT, N_SECTORS, SECTOR_DEG
 
-# === Cell 2: Parameters ===
-# Diamond punch (submitted model's values)
-E_PUNCH = 1_200_000.0              # MPa
-NU_PUNCH = 0.20
+E_PUNCH = 1_140_000.0              # MPa, probe datasheet (Bruker TI-0177)
+NU_PUNCH = 0.07
 H_FACTOR = 2.0                     # punch height = H_factor * b
 
-# Tags for the punch's physical groups
 PUNCH_TAG = 2
 FACE_TAG = 21          # z = 0, r < b, the flat end on the substrate
 FLANK_TAG = 22         # cone flank (FEC) or side wall (FP)
@@ -109,19 +78,11 @@ def parse_args(argv=None):
     return parser.parse_args(argv)
 
 
-# === Cell 3: Mesh Generation ===
 def build_punch_mesh(punch, H_factor, h_min, growth, comm, h_max_factor=0.05, algo3d=1, band=0.0):
     """
-    The punch on the substrate's 90-degree sector: the cylinder r <= b (FP)
-    or the frustum r <= b + z tan(alpha) (FEC), 0 <= z <= H = H_factor * b,
-    its flat end on the substrate's top surface. Element size
-    h = h_min + growth * (distance from the edge ring r = b, z = 0), as on the
-    substrate, or for the frustum with band > 0 from the strip of flank over
-    b <= r <= b + band, which the substrate's contact edge can reach. The
-    cylinder's side wall never touches the substrate and takes no band.
-    Elements are at most h_max_factor * b: flat facets cut the curved wall
-    short and tilt off it, which shortens a uniformly loaded cylinder more
-    than p H / E, by 0.02-0.07 % at 0.05 b and 0.07-0.22 % at 0.1 b.
+    Punch sector (cylinder or frustum, height H_factor * b), graded from the
+    edge ring like the substrate. h_max_factor * b caps the element size since
+    coarse facets on the curved wall add 0.02-0.07 % shortening at 0.05 b.
     """
     assert punch in ("fp", "fec"), punch
     H = H_factor * B_FLAT
@@ -139,7 +100,6 @@ def build_punch_mesh(punch, H_factor, h_min, growth, comm, h_max_factor=0.05, al
         gmsh.model.addPhysicalGroup(3, [body], PUNCH_TAG)
         gmsh.model.setPhysicalName(3, PUNCH_TAG, "Diamond_Punch")
 
-        # Classify boundary surfaces by center of mass
         tol = 1e-6 * H
         groups = {FACE_TAG: [], FLANK_TAG: [], TOP_TAG: [], PUNCH_SYM_X_TAG: [], PUNCH_SYM_Y_TAG: []}
         for dim, tag in gmsh.model.getEntities(dim=2):
@@ -161,10 +121,7 @@ def build_punch_mesh(punch, H_factor, h_min, growth, comm, h_max_factor=0.05, al
             gmsh.model.addPhysicalGroup(2, surfs, tag_id)
             gmsh.model.setPhysicalName(2, tag_id, names[tag_id])
 
-        # Size field from the exact distance to the edge ring (r = b, z = 0),
-        # or to the flank strip: the segment of length L = band / sin(alpha)
-        # from (b, 0) up the flank in the (r, z) plane, with the position t
-        # along it clamped to [0, L] as (t + |t|)/2 - (t - L + |t - L|)/2 for MathEval
+        # Distance to the flank segment of length band / sin(alpha); clamp written with Fabs for MathEval
         rho = "Sqrt(x*x + y*y)"
         if punch == "fec" and band > 0.0:
             s, c, L = np.sin(ALPHA), np.cos(ALPHA), band / np.sin(ALPHA)
@@ -191,13 +148,11 @@ def build_punch_mesh(punch, H_factor, h_min, growth, comm, h_max_factor=0.05, al
     return domain, cell_tags, facet_tags
 
 
-# === Cell 4: Verify Mesh Tags ===
 def punch_facet_counts(facet_tags, comm):
     return {tag: comm.allreduce(len(facet_tags.find(tag)), op=MPI.SUM)
             for tag in (FACE_TAG, FLANK_TAG, TOP_TAG, PUNCH_SYM_X_TAG, PUNCH_SYM_Y_TAG)}
 
 
-# === Cell 5: Material Properties ===
 @dataclass
 class PunchModel:
     """Everything the elastic punch needs: spaces, forms, constraints, solver and its lower surface."""
@@ -222,10 +177,6 @@ def setup_punch(domain, facet_tags, punch, E=E_PUNCH, nu=NU_PUNCH, degree=2, sol
     comm = domain.comm
     fdim = domain.topology.dim - 1
 
-    # === Cell 6: Governing Equations (Function Space and Variational Formulation) ===
-    # Linear elasticity of the punch without body force, loaded by the
-    # substrate's contact forces f_i on the z-dofs of its lower surface:
-    #   find u:  int sigma(u) : eps(v) dx = sum_i f_i v_z,i  for all admissible v
     V = fem.functionspace(domain, ("Lagrange", degree, (3,)))
     uh = fem.Function(V, name="Punch_displacement")
     u, v = ufl.TrialFunction(V), ufl.TestFunction(V)
@@ -238,10 +189,7 @@ def setup_punch(domain, facet_tags, punch, E=E_PUNCH, nu=NU_PUNCH, degree=2, sol
     def sigma(w):
         return lmbda * ufl.tr(epsilon(w)) * ufl.Identity(3) + 2.0 * mu * epsilon(w)
 
-    # === Cell 7: Boundary Conditions ===
-    # Top (z = H): pushed down uniformly by a rigid shaft, free to slide on it;
-    # the punch is solved in the shaft's frame, u_z = 0. Symmetry planes as on
-    # the substrate. Lower surface: the contact forces.
+    # Solved in the rigid shaft's frame: u_z = 0 on the top, free to slide
     top_z_dofs = fem.locate_dofs_topological(V.sub(2), fdim, facet_tags.find(TOP_TAG))
     bc_top = fem.dirichletbc(default_scalar_type(0.0), top_z_dofs, V.sub(2))
     bc_symx = fem.dirichletbc(default_scalar_type(0.0),
@@ -252,9 +200,7 @@ def setup_punch(domain, facet_tags, punch, E=E_PUNCH, nu=NU_PUNCH, degree=2, sol
                               V.sub(1))
     bcs = [bc_top, bc_symx, bc_symy]
 
-    # Lower surface: the flat end, and the frustum's flank. The contact force
-    # is vertical and its pressure is per unit area of the substrate, so the
-    # surface z-dofs carry projected nodal areas a_i = int phi_i |n_z| ds
+    # Projected nodal areas int phi_i |n_z| ds, since the contact pressure is per substrate area
     ds = ufl.Measure("ds", domain=domain, subdomain_data=facet_tags)
     lower_tags = (FACE_TAG, FLANK_TAG) if punch == "fec" else (FACE_TAG,)
     d_lower = ds(FACE_TAG) + ds(FLANK_TAG) if punch == "fec" else ds(FACE_TAG)
@@ -269,9 +215,7 @@ def setup_punch(domain, facet_tags, punch, E=E_PUNCH, nu=NU_PUNCH, degree=2, sol
     surface_area = nodal_area.array_r[surface_dofs].copy()
     nodal_area.destroy()
 
-    # === Cell 8: Solver ===
-    # The operator does not change between loads: assembled, and set up or
-    # factorized, once
+    # Operator is load independent: assemble and factorize once
     A = assemble_matrix(fem.form(ufl.inner(sigma(u), epsilon(v)) * ufl.dx), bcs=bcs)
     A.assemble()
     A.setNearNullSpace(fc.build_nullspace(V))
@@ -286,14 +230,7 @@ def setup_punch(domain, facet_tags, punch, E=E_PUNCH, nu=NU_PUNCH, degree=2, sol
 
 
 def set_ring_forces(model, nodes, forces):
-    """
-    Load the lower surface with the ring forces F_k, the substrate's contact
-    force on each ring hat of the sector (upward on the punch): the ring
-    pressures F_k / A_k on the punch's projected ring areas A_k, interpolated
-    by the hats to the surface nodes,
-        f_i = a_i sum_k N_k(r_i) F_k / A_k,
-    so the nodal forces add up to sum_k F_k.
-    """
+    """Load the lower surface with ring forces F_k: f_i = a_i sum_k N_k(r_i) F_k / A_k."""
     comm = model.domain.comm
     nodes, forces = np.asarray(nodes, dtype=float), np.asarray(forces, dtype=float)
     area = fc.hat_sums(model.surface_rho, model.surface_area, nodes, comm)
@@ -316,7 +253,6 @@ def solve_punch(model):
     if model.ksp.getConvergedReason() <= 0:
         raise RuntimeError(f"punch solve failed, KSP reason {model.ksp.getConvergedReason()}")
     model.uh.x.scatter_forward()
-    # The shaft's reaction: minus the elastic forces at the top z-dofs
     with model.reactions.localForm() as loc:
         loc.set(0.0)
     assemble_vector(model.reactions, model.elastic_form)
@@ -326,14 +262,10 @@ def solve_punch(model):
     return {"F_top": -N_SECTORS * comm.allreduce(model.reactions.array_r[owned_top].sum(), op=MPI.SUM)}
 
 
-# === Cell 9: Post-processing (lower-surface profile) ===
 def surface_profile(model, nodes):
     """
-    Ring averages of the lower surface's upward displacement, the punch's
-    shortening below its top, c_k = sum_i N_k(r_i) a_i u_i / A_k with the
-    weights of set_ring_forces, so that sum_k F_k c_k = sum_i f_i u_i.
-    Returns the averages and the sector's projected ring areas
-    A_k = sum_i N_k(r_i) a_i, on every rank.
+    Ring-averaged shortening c_k, work conjugate to set_ring_forces
+    (sum_k F_k c_k = sum_i f_i u_i). Returns c_k and ring areas A_k.
     """
     comm = model.domain.comm
     nodes = np.asarray(nodes, dtype=float)
@@ -343,26 +275,12 @@ def surface_profile(model, nodes):
     return np.divide(moment, area, out=np.zeros_like(moment), where=area > 0.0), area
 
 
-# === Cell 10: Coupled Solve ===
 def solve_coupled(substrate, punch, depth, nodes, rise=None, rtol=1e-8, max_it=30, aitken=True, log=None):
     """
-    Press the punch's top to depth D: alternate the substrate's contact solve
-    with the punch surface raised by the punch's shortening c (ring values at
-    the nodes), and the punch's solve under the substrate's ring forces, until
-    the shortening the forces produce, c_new, matches the one that produced
-    them, max|c_new - c| <= rtol max|c_new| (a Dirichlet-Neumann iteration).
-    Unrelaxed, each pass shrinks the misfit c_new - c by the ratio of the
-    punch's compliance to the substrate's for its slowest shape (0.44 for the
-    diamond cylinder on steel, at its corner); each pass instead moves c by
-    omega (c_new - c), omega = 1 on the first and then Aitken's factor
-    (Kuttler & Wall 2008, Comput. Mech. 43:61), which converges in one step
-    on a linear map with a single rate. Starts from rise (zero: the rigid
-    punch) and the substrate's current displacement. The nodes must reach past
-    the contact edge, so that the punch carries the whole contact force.
-    Returns solve_depth's results at the last pass, the shaft's load F_top,
-    the punch's shortening under the last forces (rise), and the passes,
-    Newton iterations and relative misfit of each pass. log, if given, is
-    called with a line on each pass.
+    Dirichlet-Neumann coupling at top depth D until max|c_new - c| <= rtol max|c_new|,
+    with Aitken relaxation (Kuttler & Wall 2008, Comput. Mech. 43:61). The nodes
+    must reach past the contact edge. Returns solve_depth's results plus F_top,
+    rise and per-pass misfits.
     """
     nodes = np.asarray(nodes, dtype=float)
     c = np.zeros(len(nodes)) if rise is None else np.array(rise, dtype=float)
@@ -402,7 +320,6 @@ def solve_coupled(substrate, punch, depth, nodes, rise=None, rtol=1e-8, max_it=3
     return res
 
 
-# === Cell 11: Depth Sweep and Save Results ===
 def main(argv=None):
     args = parse_args(argv)
     comm = MPI.COMM_WORLD
@@ -446,9 +363,7 @@ def main(argv=None):
     log(f"\nSubstrate mesh: {num_cells} tetrahedra, {domain.topology.index_map(0).size_global} vertices "
         f"({t_mesh:.1f} s)")
 
-    # Ring nodes over the punch's lower surface, the same at every depth: the
-    # face, and the frustum's flank past the deepest contact edge (the
-    # handbook's, four elements on, as in frustum_contact.py), at least 50 nm
+    # Ring nodes reach 4 elements past the deepest handbook contact edge, at least 50 nm
     a_last = an.radius_from_depth(depths[-1], B_FLAT, ALPHA)
     r_far = max(B_FLAT + 0.05, a_last + 4.0 * (h_min + args.growth * (a_last - B_FLAT)))
     r_line, theta_line = fc.profile_radii(args.L_factor), np.radians(45.0)
@@ -472,7 +387,6 @@ def main(argv=None):
                  else fc.ring_nodes(h_min, args.growth, r_out=r_far, band=band))
         rise, D_prev = None, None
         if punch == "fec" and start is not None:
-            # The flat punch's solution with its rise, constant past the flat edge
             fp_uh, D_prev, fp_nodes, fp_rise = start
             fc.set_punch_rise(substrate, fp_nodes, fp_rise)
             fc.start_from(substrate, fp_uh, D_prev)

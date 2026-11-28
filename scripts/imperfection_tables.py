@@ -1,8 +1,7 @@
 """
-The analytical numbers behind the rounded-edge, tilt and edge-strain statements in the paper,
-from frustum_analytical.py and no_slip_frustum.py.
+Analytical rounded-edge, tilt and edge-strain numbers quoted in the paper.
 
-Run from the repo root:
+Usage (from the repo root):
     python scripts/imperfection_tables.py | tee figures_contact/imperfection_analytic.txt
 """
 import sys
@@ -80,7 +79,7 @@ xis = ns.xi_grid(an.xi_from_radius_ratio(s['a'] / B), 1200)
 a = ns.radius_ratio(xis, NU)
 print(f"  no-slip at xi = {xis[-1]:.4f}: a - b = {1e3*B*(a[-1]-1):.2f} nm, area {100*(a[-1]**2-1):.3f} %, load {100*ns.load_excess(xis, a)[-1]:.4f} %")
 
-print("\nCertificate, TI-0177: diameter 21.46 um, RMS 13.2 nm, 1140 GPa, nu 0.07; model 1200 GPa, nu 0.2")
+print("\nCertificate, TI-0177: diameter 21.46 um, RMS 13.2 nm, 1140 GPa, nu 0.07; model 1140 GPa, nu 0.07 (datasheet)")
 for E, nu in ((1200e3, 0.2), (1140e3, 0.07)):
     Es = E / (1.0 - nu**2)
     print(f"  E = {E/1e3:g} GPa, nu = {nu:g}: E* = {Es/1e3:.1f} GPa; E*_steel / E*_punch = {E_STAR/Es:.4f}")

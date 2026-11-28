@@ -1,7 +1,6 @@
 """
-The preliminary log reader (scripts/imperfect_progress.py) on a composite log laid out like Koa's:
-a composite run with --sharp-baseline also solves an aligned sharp FP, whose reference moment is
-zero, so its rows are not tilted rows and must not be read at the run's tilt.
+scripts/imperfect_progress.py on a composite log: the aligned sharp-baseline FP rows
+must not be read at the run's tilt.
 """
 import sys
 from pathlib import Path

@@ -1,6 +1,5 @@
 """
-Cross-section of Von Mises stress through center (y=0 plane)
-for both FEC (frustum) and FP (flat punch) simulations.
+Von Mises stress on the y = 0 cross-section, frustum (FEC) and flat punch (FP).
 """
 
 import pyvista as pv
@@ -10,13 +9,9 @@ import numpy as np
 
 pv.OFF_SCREEN = True
 
-# ---- Actual-probe rescaling ----
-# Sim uses R_punch = 0.5 mm; the real probe has b = 10.728 um flat-tip radius.
-# Spatial coords scale by s = b / R_sim; stresses are invariant under uniform
-# rescaling in linear elasticity, so the stress field values stay in MPa.
-S = (0.010728 / 0.5) * 1000.0   # = 21.456;  sim mm  ->  actual um
+# Rescale the 0.5 mm simulated punch to the probe's b = 10.728 um; stresses are scale-invariant
+S = (0.010728 / 0.5) * 1000.0   # sim mm -> probe um
 
-# ---- Use TeX fonts ----
 plt.rcParams.update({
     'text.usetex': True,
     'font.family': 'serif',
@@ -26,13 +21,8 @@ plt.rcParams.update({
     'text.latex.preamble': r'\usepackage{bm}\renewcommand{\mathdefault}[1]{\textbf{#1}}',
 })
 
-# ---- Load and slice both meshes ----
 def slice_and_extract(vtu_path):
-    """Read VTU, interpolate cell->point data, slice at y=0, return triangulation+stress.
-
-    Spatial coords are returned in actual-probe micrometers (sim mm times S).
-    Stress values are returned unchanged in MPa (scale-invariant).
-    """
+    """Slice a VTU at y = 0; return the triangulation (probe-scale um) and von Mises stress (MPa, scale-invariant)."""
     mesh = pv.read(vtu_path)
     mesh = mesh.cell_data_to_point_data()
     sliced = mesh.slice(normal='y', origin=(0, 0, 0))
@@ -53,11 +43,9 @@ tri1, s1 = slice_and_extract('results_frustum/von_mises_stress_p0_000000.vtu')
 print('Slicing flat punch...')
 tri2, s2 = slice_and_extract('results_flat_punch/von_mises_stress_p0_000000.vtu')
 
-# ---- Shared color range ----
 vmin = 0
 vmax = 5e5
 
-# ---- Plot ----
 fig, axes = plt.subplots(1, 2, figsize=(14, 6), sharey=True,
                          gridspec_kw={'wspace': 0})
 
@@ -75,25 +63,23 @@ for ax, triang, s, title in [
     ax.margins(x=0)
     ax.tick_params(labelsize=14)
 
-# Fix doubled tick on FEC x-axis: ticks at 0, +/- 20, +/- 40, +/- 60 um
+# Avoid a doubled tick label at the panel join
 axes[0].set_xticks([-60, -40, -20, 0, 20, 40])
 
-# Hide inner spines so substrate looks continuous
+# Hide inner spines so the substrate looks continuous
 axes[0].spines['right'].set_visible(False)
 axes[1].spines['left'].set_visible(False)
 axes[0].tick_params(right=False)
 axes[1].tick_params(left=False, labelleft=False)
 axes[0].set_ylabel(r'\textbf{z (\textmu{}m)}', fontsize=16)
 
-# Shared colorbar with scientific notation
 cbar = fig.colorbar(tc, ax=axes, orientation='vertical', fraction=0.02, pad=0.02)
 cbar.set_label(r'\textbf{Von Mises Stress (MPa)}', fontsize=16)
 cbar.ax.tick_params(labelsize=14)
-# Set ticks: round values plus exact vmax at top
 cbar_ticks = [0, 1e5, 2e5, 3e5, 4e5, 5e5]
 cbar.set_ticks(cbar_ticks)
 cbar.set_ticklabels([r'$\mathbf{%.2f}$' % (t / 1e5) for t in cbar_ticks])
-# Place exponent above colorbar with extra padding to avoid overlap
+# Exponent above the colorbar, padded to avoid overlap
 cbar.ax.text(0.5, 1.06, r'$\mathbf{\times 10^5}$', fontsize=14,
              ha='center', va='bottom', transform=cbar.ax.transAxes)
 
@@ -103,7 +89,7 @@ fig.savefig('von_mises_crosssection.pdf', bbox_inches='tight')
 plt.close(fig)
 print('Saved: von_mises_crosssection.png and .pdf')
 
-# ---- fig1 copy: simplified 3-tick layout, same fonts as the base figure ----
+# Simplified-tick copy for Fig. 1
 F = 1.0
 fig, axes = plt.subplots(1, 2, figsize=(14, 6), sharey=True,
                          gridspec_kw={'wspace': 0})
@@ -122,7 +108,6 @@ for ax, triang, s, title in [
     ax.margins(x=0)
     ax.tick_params(labelsize=14 * F)
 
-# Simplified ticks: every 30 um on x, every 40 um on y (shared)
 axes[0].set_xticks([-60, -30, 0, 30])   # skip +60 to avoid clash with FP's -60
 axes[1].set_xticks([-30, 0, 30, 60])    # skip -60 to avoid clash with FEC's +60
 axes[0].set_yticks([0, 40, 80])

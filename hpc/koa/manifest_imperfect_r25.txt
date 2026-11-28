@@ -1,9 +1,7 @@
-# The 25 nm edge at h_min = 2 nm (r_e / h_min = 12, as the other radii's finest meshes), with a
-# sizing run first: line 0 builds the mesh only (mesh_size.json), line 1 is the run.
+# The 25 nm edge at h_min = 2 nm; line 0 builds the mesh only (mesh_size.json), line 1 is the run.
+# ~2.9 M cells; memory ~2.5 GB + 51 GB per million cells, so ~150-160 GB.
 #   M=hpc/koa/manifest_imperfect_r25.txt
 #   sbatch --array=0 --cpus-per-task=4 --mem=48G --time=2:00:00 --export=ALL,MANIFEST=$M hpc/koa/run_imperfect_contact.slurm
 #   sbatch --array=1 --cpus-per-task=40 --mem=180G --time=2-00:00:00 --export=ALL,MANIFEST=$M hpc/koa/run_imperfect_contact.slurm
-# Sized 2026-11-05: 2,929,317 cells (mesh 717 s on 4 ranks); memory of the finished rounding runs is
-# about 2.5 GB + 51 GB per million cells, so about 150-160 GB.
 size_round_r25_h2 --rounding-nm 25 --hmin-nm 2 --band-nm 24 --sharp-baseline --mesh-only
 round_r25_h2 --rounding-nm 25 --hmin-nm 2 --band-nm 24 --sharp-baseline

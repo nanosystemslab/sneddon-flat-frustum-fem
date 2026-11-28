@@ -1,4 +1,4 @@
-# Tilt at h_min = 4 nm, the grading check at h_min = 16 nm and the 100 nm edge at 4 nm, 2-3 M cells: 40 ranks on a 193 GB node
+# Tilt at h_min = 4 nm, grading check at 16 nm, 100 nm edge at 4 nm; 2-3 M cells: 40 ranks on a 193 GB node
 #   sbatch --array=0-3 --cpus-per-task=40 --mem=180G --export=ALL,MANIFEST=$M hpc/koa/run_imperfect_contact.slurm
 tilt_0deg_h4 --half-model --hmin-nm 4 --band-nm 48 --depths-nm=168.5,500,842.5
 tilt_1deg_h4 --tilt-deg 1 --hmin-nm 4 --band-nm 48 --depths-nm=-93.6,0,93.6,168.5,187.3,374.5,500,842.5

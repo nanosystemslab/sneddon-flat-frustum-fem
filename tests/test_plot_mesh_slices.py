@@ -1,7 +1,4 @@
-"""
-The mesh-slice figures (scripts/figures/plot_mesh_slices.py) on a synthetic face: the first window
-is the whole substrate, and the fine elements along the flank are the strip, as in the captions.
-"""
+"""scripts/figures/plot_mesh_slices.py on a synthetic face."""
 import os
 import sys
 

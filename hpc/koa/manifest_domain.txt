@@ -1,5 +1,4 @@
-# Domain size L = R/b = H/b at h_min = 8 nm, growth 0.3 (0.95 M P2 dofs at every L;
-# the far field adds almost nothing). L = 100 b is mesh_h8_g0.3 in manifest_mesh.txt.
+# Domain size L = R/b = H/b at h_min = 8 nm, growth 0.3; L = 100 b is mesh_h8_g0.3 in manifest_mesh.txt.
 dom_L25_h8 --L-factor 25 --hmin-nm 8 --growth 0.3 --solver gamg --export-depth-nm 0
 dom_L50_h8 --L-factor 50 --hmin-nm 8 --growth 0.3 --solver gamg --export-depth-nm 0
 dom_L200_h8 --L-factor 200 --hmin-nm 8 --growth 0.3 --solver gamg --export-depth-nm 0

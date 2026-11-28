@@ -1,12 +1,7 @@
 """
-Tests for the rigid-punch contact FEM (frustum_contact.py) on a small, coarse
-sector mesh. Expected values come from the handbook solution, exact geometry
-and equilibrium, not from the FEM itself.
-
-Some frustum tests run at 4.8 um, past the 5 % small-strain limit of the
-paper's results (842.5 nm): there the cone-flank contact (a - b = 345 nm)
-spans several elements of this coarse mesh, while inside the limit it is at
-most 11 nm wide. They test the implementation, not the physical range.
+Tests for frustum_contact.py on a small coarse sector mesh, against the handbook, exact
+geometry and equilibrium. Frustum tests at 4.8 um (past the strain limit) make the flank
+contact span several coarse elements.
 """
 
 import json
@@ -87,9 +82,7 @@ def _median_surface_element_size(domain, facet_tags, r_lo, r_hi):
 
 
 def test_band_refines_the_cone_flank_to_the_edge_element_size():
-    # Without the band the elements grow with the distance from the edge ring,
-    # h = h_min + growth |r - b|; with it they stay at h_min out to b + band,
-    # so the frustum's contact edge on the flank lies in edge-sized elements
+    # h = h_min + growth |r - b|, or h_min out to b + band with a band
     band = 0.6
     sizes = {}
     for w in (0.0, band):
@@ -138,23 +131,20 @@ def test_flat_punch_load_is_linear_in_depth(fp):
 
 
 def test_flat_punch_load_is_slightly_stiffer_than_half_space(fp):
-    # Finite domain and discretization both stiffen; the sector load must be
-    # scaled to the full punch (2 E* b d, Eq. 2.20).
+    # Sector load scaled to the full punch (2 E* b d, Eq. 2.20); finite domain stiffens
     err = fc.solve_depth(fp, 0.7)["F"] / (2 * E_STAR * B * 0.7) - 1.0
     assert 0.0 < err < 0.25
 
 
 def test_load_scales_with_the_substrate_modulus(mesh, fp):
-    # The penalty kappa0 E / h scales with E as well, so the penalized
-    # problem, and the load with it, is linear in the substrate's modulus
+    # kappa0 E / h scales with E, so the load is linear in E
     domain, _, ft = mesh
     soft = fc.setup_model(domain, ft, punch="fp", degree=2, kappa0=1e3, solver="mumps", E=fc.E_SUBSTRATE / 100)
     assert fc.solve_depth(soft, 0.7)["F"] == pytest.approx(fc.solve_depth(fp, 0.7)["F"] / 100, rel=1e-9)
 
 
 def test_substrate_poisson_ratio_enters_through_the_reduced_modulus(mesh, fp):
-    # F = 2 E* b D with E* = E / (1 - nu^2), up to the finite domain's
-    # stiffening, which depends on nu only weakly
+    # F = 2 E* b D, E* = E / (1 - nu^2)
     domain, _, ft = mesh
     model = fc.setup_model(domain, ft, punch="fp", degree=2, kappa0=1e3, solver="mumps", nu=0.35)
     ratio = fc.solve_depth(model, 0.7)["F"] / fc.solve_depth(fp, 0.7)["F"]
@@ -162,9 +152,7 @@ def test_substrate_poisson_ratio_enters_through_the_reduced_modulus(mesh, fp):
 
 
 def test_flat_punch_contact_covers_the_flat_face(fp):
-    # The pressure is singular at the punch edge and the P2 surface oscillates
-    # in the first element there, so about half an edge element of the rim
-    # (area loss ~ h_min / b) shows no contact. The face inside is all in contact.
+    # About half an edge element of the rim shows no contact (singular edge, P2 oscillation)
     res = fc.solve_depth(fp, 0.7)
     full = np.pi * B**2
     assert full * (1.0 - 1.5 * H_MIN / B) < res["contact_area"] <= full * (1.0 + 1e-4)
@@ -174,24 +162,20 @@ def test_flat_punch_contact_covers_the_flat_face(fp):
 
 
 def test_newton_measures_convergence_against_the_current_displacement(mesh):
-    # PETSc caches vector norms and does not see writes through the NumPy
-    # array: a norm taken of the zero initial state would stay 0, and the
-    # relative test |du| <= rtol |u| could never pass.
+    # PETSc caches vector norms and misses writes through the NumPy array
     domain, _, ft = mesh
     model = fc.setup_model(domain, ft, punch="fp", degree=2, kappa0=1e3, solver="mumps")
     assert fc.solve_depth(model, 0.7)["newton_iterations"] <= 10
 
 
 def test_flat_punch_warm_start_is_exact_after_a_depth_step(fp):
-    # The flat-punch problem is homogeneous in (u, D), so the previous solution
-    # scaled by the depth ratio already solves the next depth.
+    # The flat-punch problem is homogeneous in (u, D): the scaled solution solves the next depth
     fc.solve_depth(fp, 0.7)
     assert fc.solve_depth(fp, 1.4)["newton_iterations"] == 1
 
 
 @pytest.mark.parametrize("punch, D", [("fp", 0.7), ("fec", 4.8)])
 def test_gamg_matches_mumps(mesh, request, punch, D):
-    # The large Koa runs use CG + GAMG instead of the direct solver.
     domain, _, ft = mesh
     direct = request.getfixturevalue(punch)
     iterative = fc.setup_model(domain, ft, punch=punch, degree=2, kappa0=1e3, solver="gamg")
@@ -199,8 +183,7 @@ def test_gamg_matches_mumps(mesh, request, punch, D):
 
 
 def test_gamg_survives_the_exact_flat_punch_warm_start(mesh):
-    # After a depth step the scaled warm start leaves only round-off in the
-    # residual, which a relative CG tolerance alone can never reduce further.
+    # The scaled warm start leaves only round-off, which a relative CG tolerance cannot reduce
     domain, _, ft = mesh
     iterative = fc.setup_model(domain, ft, punch="fp", degree=2, kappa0=1e3, solver="gamg")
     F1 = fc.solve_depth(iterative, 0.7)["F"]
@@ -210,10 +193,7 @@ def test_gamg_survives_the_exact_flat_punch_warm_start(mesh):
 
 
 def test_frustum_started_from_the_flat_punch_needs_fewer_newton_iterations(mesh, fp):
-    # From zero, Newton first assumes contact wherever the rigid cone would
-    # penetrate, D tan(alpha) = 486 nm past the flat edge at 842.5 nm, and sheds
-    # it a few points per iteration. The flat punch's solution, rescaled to the
-    # same depth, overshoots the handbook's 11 nm flank contact by only 7 nm.
+    # The rescaled flat-punch solution is a much closer start than zero
     domain, _, ft = mesh
     fc.solve_depth(fp, 0.7)
     cold, warm = (fc.setup_model(domain, ft, punch="fec", degree=2, kappa0=1e3, solver="mumps")
@@ -226,9 +206,7 @@ def test_frustum_started_from_the_flat_punch_needs_fewer_newton_iterations(mesh,
 
 
 def test_stiff_penalty_newton_converges_instead_of_cycling(mesh, fec):
-    # With kappa0 = 1e4, full semismooth Newton steps from the flat punch's
-    # solution cycle through the same nine contact sets forever, raising the
-    # penalized energy on some steps. Steps that must lower it cannot cycle.
+    # At kappa0 = 1e4 full Newton steps cycle; energy-decreasing steps cannot
     domain, _, ft = mesh
     fp_stiff, fec_stiff = (fc.setup_model(domain, ft, punch=p, degree=2, kappa0=1e4, solver="mumps")
                            for p in ("fp", "fec"))
@@ -246,8 +224,7 @@ def test_penalty_penetration_is_small(fp):
 
 
 def test_load_is_converged_in_the_penalty(mesh, fp):
-    # A stiffer penalty lets the surface follow the punch more closely, so the
-    # load rises, but by much less than the reported accuracy.
+    # A stiffer penalty raises the load, but well within the reported accuracy
     domain, _, ft = mesh
     stiff = fc.setup_model(domain, ft, punch="fp", degree=2, kappa0=1e4, solver="mumps")
     rise = fc.solve_depth(stiff, 0.7)["F"] / fc.solve_depth(fp, 0.7)["F"] - 1.0
@@ -262,15 +239,13 @@ def test_frustum_contact_spreads_onto_the_cone_flank(fec):
 
 
 def test_frustum_to_flat_punch_load_ratio(fec, fp):
-    # Handbook: F_FEC / F_FP - 1 = 1.09 % at 4800 nm; the small domain
-    # stiffens the wider FEC contact a little more than the FP.
+    # Handbook: F_FEC / F_FP - 1 = 1.09 % at 4800 nm
     ratio = fc.solve_depth(fec, 4.8)["F"] / fc.solve_depth(fp, 4.8)["F"] - 1.0
     assert 0.008 < ratio < 0.016
 
 
 def test_surface_deflection_is_axisymmetric(fec):
-    # Along both symmetry planes and halfway between them; the tolerance is
-    # the interpolation error of the coarse mesh (h ~ 2-7 um at these radii).
+    # Both symmetry planes and halfway; tolerance is the coarse mesh's interpolation error
     fc.solve_depth(fec, 4.8)
     r = np.array([1.25 * B, 2.0 * B])
     w0, w45, w90 = (fc.surface_displacement(fec, r, np.radians(t)) for t in (0.0, 45.0, 90.0))
@@ -279,8 +254,7 @@ def test_surface_deflection_is_axisymmetric(fec):
 
 
 def test_symmetry_planes_constrain_only_the_normal_displacement(fec):
-    # u_y = 0 on y = 0 and u_x = 0 on x = 0, while the radial displacement
-    # slides freely: it matches the value halfway between the planes.
+    # The radial displacement slides freely on the symmetry planes
     fc.solve_depth(fec, 4.8)
     rho, z = 1.5 * B, -0.5 * B
     u = fc.displacement_at(fec, np.array([[rho, 0.0, z], [0.0, rho, z],
@@ -298,17 +272,13 @@ def test_surface_displacement_follows_handbook(fec):
     a = an.radius_from_depth(4.8, B, ALPHA)
     w = fc.surface_displacement(fec, np.array([0.5 * B, 2.0 * B]), np.radians(45.0))
     assert w[0] == pytest.approx(4.8, rel=1e-3)                  # under the flat end
-    # Outside the contact the fixed base (H = 10 b) holds the surface up. The
-    # deficit is below the Boussinesq displacement at the base's depth,
-    # F (1 + nu)(3 - 2 nu) / (2 pi E H) = 0.52 um.
+    # The fixed base holds the surface up by less than Boussinesq at depth H (0.52 um)
     w_hb = an.surface_displacement(2.0 * B, a, B, ALPHA)
     assert w_hb - 0.52 < w[1] < w_hb
 
 
 def test_domain_error_halves_when_the_domain_doubles(fp, fp_wide):
-    # The fixed base and the finite radius act at a distance ~ L, so their
-    # effect decays like b / L: doubling L should halve both the load excess
-    # and the deflection deficit outside the punch (half-space: w = D/3 at 2b).
+    # Domain effects decay like b / L: doubling L halves them (half-space: w = D/3 at 2b)
     D = 0.7
     errors = []
     for model in (fp, fp_wide):
@@ -348,8 +318,6 @@ def test_ring_nodes_step_from_the_edge_ring_by_the_element_size():
 
 
 def test_hat_sums_split_each_value_between_its_two_nearest_nodes():
-    # A value at a node goes to that node, one between two nodes splits by
-    # distance, and one past the last node is left out
     nodes = np.array([0.0, 1.0, 3.0])
     rho = np.array([0.0, 1.0, 2.5, 3.0, 3.5])
     values = np.array([1.0, 2.0, 4.0, 8.0, 16.0])
@@ -359,16 +327,13 @@ def test_hat_sums_split_each_value_between_its_two_nearest_nodes():
 
 @pytest.mark.parametrize("h_min, growth", [(0.1, 0.6), (0.004, 0.3), (0.002, 0.3), (0.001, 0.3), (0.0005, 0.3)])
 def test_ring_on_the_axis_is_as_wide_as_the_elements_there(h_min, growth):
-    # Stepping in from the edge can land just short of the axis (0.4 um at
-    # h_min = 2 nm, where the elements are 3 um): a ring that thin holds no
-    # node with any area and its average is meaningless
+    # A sliver ring next to the axis holds no node area and is dropped
     nodes = fc.ring_nodes(h_min, growth)
     assert nodes[1] >= h_min + growth * (B - nodes[1])
 
 
 def test_ring_areas_are_the_areas_of_the_rings(fp):
-    # The nodal areas weighted by each hat add up to the hat's area on the
-    # sector, (pi/2) int N_k r dr; the flat punch's last ring is the half inside the face
+    # Hat area on the sector, (pi/2) int N_k r dr; the FP's last ring is the half inside the face
     nodes = fc.ring_nodes(H_MIN, GROWTH, r_out=B)
     _, area = fc.ring_pressure(fp, nodes)
     lo, mid, hi = np.r_[nodes[0], nodes[:-1]], nodes, np.r_[nodes[1:], nodes[-1]]
@@ -379,8 +344,7 @@ def test_ring_areas_are_the_areas_of_the_rings(fp):
 
 @pytest.mark.parametrize("punch, D", [("fp", 0.7), ("fec", 4.8)])
 def test_ring_pressures_add_up_to_the_load(request, punch, D):
-    # The hats sum to one, so the ring averages times the ring areas give back
-    # the integral of the contact pressure over the contact, the load
+    # Hats sum to one: ring averages times areas give the load
     model = request.getfixturevalue(punch)
     F = fc.solve_depth(model, D)["F"]
     a = an.radius_from_depth(D, B, ALPHA) if punch == "fec" else B
@@ -389,11 +353,7 @@ def test_ring_pressures_add_up_to_the_load(request, punch, D):
 
 
 def test_ring_pressure_is_smooth_where_the_pointwise_penalty_pressure_jumps(fp):
-    # kappa = kappa0 E / h changes from cell to cell while the penetration u_z - g
-    # is continuous, so the pointwise pressure jumps between neighbouring cells
-    # (0.81..1.61 x handbook on this mesh). By the discrete equilibrium the nodal
-    # contact forces are the elastic reactions; their ring averages follow the
-    # handbook within the stiffening of this small substrate (+9 % in load).
+    # kappa varies per cell so the pointwise pressure jumps; nodal-force ring averages do not
     D = 0.7
     fc.solve_depth(fp, D)
     nodes = fc.ring_nodes(H_MIN, GROWTH, r_out=B)
@@ -408,9 +368,7 @@ def test_ring_pressure_is_smooth_where_the_pointwise_penalty_pressure_jumps(fp):
 
 
 def test_contact_edge_is_where_the_penetration_changes_sign(fec):
-    # Each ray crosses the edge at a different place in its element (278..402 nm
-    # on this mesh, h = 0.3 um there); the mean over the rays is within a few
-    # percent of the handbook's a - b = 345 nm
+    # Mean over rays vs the handbook's a - b = 345 nm
     D = 4.8
     fc.solve_depth(fec, D)
     a = an.radius_from_depth(D, B, ALPHA)
@@ -432,9 +390,7 @@ def test_contact_edge_needs_radii_that_bracket_it(fec):
 
 @pytest.mark.parametrize("punch, D", [("fp", 0.7), ("fec", 4.8)])
 def test_uniform_punch_rise_is_a_shallower_rigid_punch(mesh, request, punch, D):
-    # An elastic punch with its top at depth D that has shortened by c has its
-    # surface at g + c: for a uniform c, the rigid punch at depth D - c. Started
-    # from that solution, the risen punch is already solved.
+    # A uniform rise c is the rigid punch at depth D - c
     domain, _, ft = mesh
     rigid = request.getfixturevalue(punch)
     risen = fc.setup_model(domain, ft, punch=punch, degree=2, kappa0=1e3, solver="mumps")
@@ -457,11 +413,7 @@ def test_uniform_punch_rise_is_a_shallower_rigid_punch(mesh, request, punch, D):
 
 
 def test_punch_rise_unloads_the_flat_punch_by_reciprocity(mesh, fp):
-    # With the contact set fixed (the whole face) the penalized problem is
-    # linear and symmetric, so by reciprocity raising the punch surface by
-    # c(r) lowers the load by sum_i f_i c(r_i) / D, with f_i the rigid punch's
-    # nodal contact forces at depth D: on the ring hats, N sum_k F_k c_k / D.
-    # A bowed rise that vanishes at the edge keeps the face in contact.
+    # Reciprocity with the contact set fixed: a rise c(r) lowers the load by N sum_k F_k c_k / D
     D = 0.7
     nodes = fc.ring_nodes(H_MIN, GROWTH, r_out=B)
     F_rigid = fc.solve_depth(fp, D)["F"]
@@ -476,11 +428,7 @@ def test_punch_rise_unloads_the_flat_punch_by_reciprocity(mesh, fp):
 
 
 def test_raising_the_punch_carries_the_contact_set_to_the_next_solve(mesh):
-    # Raised, the punch would leave the solved surface below it, out of
-    # contact, and Newton would rebuild the contact set from nothing (13 steps
-    # on this mesh). Moved up with the punch, the surface keeps its
-    # penetration; a uniform rise is a shallower punch with the same contact
-    # set, solved in one step. The fixed base must stay put.
+    # Moving the surface up with the punch keeps the contact set; the fixed base must stay put
     domain, _, ft = mesh
     model = fc.setup_model(domain, ft, punch="fp", degree=2, kappa0=1e3, solver="mumps")
     D, c = 0.7, 0.07
@@ -494,11 +442,7 @@ def test_raising_the_punch_carries_the_contact_set_to_the_next_solve(mesh):
 
 
 def test_raised_flat_punch_warm_start_is_exact_after_a_depth_step(mesh):
-    # An elastic punch twice as deep shortens twice as much, so a depth sweep
-    # raises the punch with the depth. Scaled about the raised surface, the
-    # displacement keeps the flat punch's homogeneity in (u, D, rise): the
-    # next depth is already solved. Scaled about the fixed base it would take
-    # the rise along and press the face 2c too deep.
+    # Scale about the raised surface (homogeneous in u, D, rise), not the fixed base
     domain, _, ft = mesh
     model = fc.setup_model(domain, ft, punch="fp", degree=2, kappa0=1e3, solver="mumps")
     D, c = 0.7, 0.07
@@ -520,7 +464,6 @@ def test_script_sweeps_up_to_the_small_strain_limit_by_default(tmp_path):
     assert summary["mesh"]["band_um"] == 0.0                    # no flank band unless asked for
     for punch in ("fp", "fec"):
         rows = summary["results"][punch]
-        # every 100 nm, then the 5 % limit itself (842.5 nm)
         assert [round(1e3 * row["D_um"], 6) for row in rows] == [100, 200, 300, 400, 500, 600, 700, 800, 842.5]
         for row in rows:
             assert 0.0 < row["mean_strain"] <= an.SMALL_STRAIN_LIMIT
@@ -530,14 +473,12 @@ def test_script_sweeps_up_to_the_small_strain_limit_by_default(tmp_path):
         assert profile["w_um"].shape == profile["r_um"].shape == profile["w_handbook_um"].shape
         r = profile["r_um"]
         assert np.diff(r[(r > B - 0.03) & (r < B + 0.05)]).max() < 0.25e-3 + 1e-12   # uniform across the edge
-        # Pressure as ring averages over the whole contact, the handbook averaged over the same rings
         rho = profile["rho_ring_um"]
         assert rho.shape == profile["p_ring_MPa"].shape == profile["p_ring_handbook_MPa"].shape
         assert B in rho
         assert fc.N_SECTORS * np.sum(profile["p_ring_MPa"] * profile["ring_area_um2"]) == pytest.approx(
             rows[-1]["F_fem_uN"], rel=1e-9)
         assert (out / f"fields_{punch}_D842.5nm.xdmf").exists()      # the deepest depth by default
-    # The frustum's contact edge, measured on 90 rays
     for row in summary["results"]["fec"]:
         assert row["contact_edge_min_um"] <= row["contact_edge_um"] <= row["contact_edge_max_um"]
         assert row["contact_edge_sd_um"] >= 0.0

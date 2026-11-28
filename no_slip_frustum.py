@@ -1,17 +1,8 @@
 """
-The rigid frustum with no slip on an elastic half-space, the other limit of the
-frictionless solution in frustum_analytical.py.
-
-Handbook Sect. 2.6 (Popov, Hess & Willert 2019) treats the flat punch and the cone
-with no slip, not the frustum. Sect. 2.6.1 supplies the method: taking the contact
-from a to a + da is an infinitesimal flat punch of radius a. With f(x) the surface
-displacement outside a no-slip flat punch per unit depth (Eq. 2.143), the frustum's
-contact ratio A = a / b at xi = D tan(alpha) / b follows from
-
-    A - 1 = int_0^xi [1 - f(A(xi) / A(xi'))] dxi'
-
-and, since the stiffness is beta 2 E* a at every depth, F_FEC / F_FP at equal depth is
-the mean of A over the depth, the factor beta cancelling exactly.
+Rigid frustum with no slip on an elastic half-space (handbook Sect. 2.6.1 method,
+Popov, Hess & Willert 2019): A = a / b at xi = D tan(alpha) / b from
+    A - 1 = int_0^xi [1 - f(A(xi) / A(xi'))] dxi',
+f the no-slip flat-punch surface displacement (Eq. 2.143). F_FEC / F_FP is the mean of A.
 """
 
 from functools import lru_cache
@@ -38,10 +29,7 @@ def _oscillation_index(nu):
 
 
 def _kernel_exact(x, eps):
-    """
-    1 - f(x), written so that nothing cancels near the edge. With s = sech(v) and d2 = x^2 - 1,
-    1 - f = (2/pi) cosh(pi eps) int_0^inf cos(2 eps v) s d2 / ((w + s) w) dv, w = sqrt(d2 + s^2).
-    """
+    """1 - f(x) in a form without cancellation near the edge (s = sech v, d2 = x^2 - 1)."""
     d2 = (x - 1.0) * (x + 1.0)
 
     def integrand(v):
@@ -72,23 +60,14 @@ def _kernel_table(eps):
 
 
 def xi_grid(xi_max, n, start=1e-2):
-    """
-    Geometric grid of xi for the march, ending at xi_max. At the 5 % strain limit (xi = 0.045)
-    the defaults of radius_ratio's callers, start 1e-2 and n = 1200, give a - b = 4.17 nm and an
-    area excess of 0.078 % (0.0777-0.0790 % over start 1e-3 to 1e-2 and n = 300-1200; the load
-    excess, 0.0101 %, does not move).
-    """
+    """Geometric xi grid ending at xi_max (start 1e-2, n = 1200 is converged to ~1 % in area excess)."""
     return np.geomspace(start, xi_max, n)
 
 
 def radius_ratio(xis, nu):
     """
-    A = a / b on the ascending grid xis, marching with A linear in xi over a step and four
-    Gauss points each. The edge is the largest root, the last upward crossing of the residual
-    on a scan above the previous radius: outside it the surface must clear the flank. The
-    bonded edge's oscillation makes the kernel negative for x - 1 below about 6e-7, so the
-    residual can cross zero more than once near the previous radius and a bracketing solver
-    alone may stop on a smaller root. Nothing below about 1e-5 b has physical meaning.
+    A = a / b on the grid xis. Takes the largest root by scanning, since the
+    bonded-edge oscillation can give several roots near the previous radius.
     """
     kernel = _kernel_table(_oscillation_index(nu))
     a = np.ones(len(xis))

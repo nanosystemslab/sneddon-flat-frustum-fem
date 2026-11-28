@@ -1,18 +1,7 @@
 """
-FP vs FEC Sneddon analytical stress comparison table (manuscript Table 2).
-
-Generates fp_vs_fec_stress_comparison.csv (50-500 nm) and
-fp_vs_fec_stress_to_5pct.csv (300-4800 nm) in results_comparison/, and prints
-LaTeX-ready rows for the manuscript table.
-
-The FEC center stress uses the corrected I_B elliptic form (v0.2.1); the
-functions mirror compare_punches.py exactly. A force-balance check
-(integral of sigma_zz over the contact vs. the analytical load) is printed
-for the deepest row as a self-test.
-
-Material parameters are read from results_flat_punch/simulation_parameters.json.
-Probe: flat-tip radius b = 10.728 um, cone surface at 60 deg from horizontal
-(60 deg full cone angle).
+FP vs FEC Sneddon stress table (manuscript Table 2): writes CSVs to
+results_comparison/ and prints LaTeX rows, with a force-balance self-test.
+Functions mirror compare_punches.py. Units: mm, N, MPa.
 """
 import json
 import os
@@ -22,9 +11,6 @@ from scipy import integrate
 from scipy.optimize import brentq
 from scipy.special import ellipk, ellipkinc
 
-# ============================================================================
-# Parameters
-# ============================================================================
 flat_dir = "results_flat_punch"
 output_dir = "results_comparison"
 os.makedirs(output_dir, exist_ok=True)
@@ -42,9 +28,7 @@ alpha = np.radians(60.0)     # cone surface angle from horizontal
 print(f"E = {E_steel} MPa, nu = {nu}, mu = {mu:.1f} MPa")
 print(f"b = {b} mm, alpha = 60 deg from surface, tan(alpha) = {np.tan(alpha):.4f}")
 
-# ============================================================================
-# Sneddon analytical: flat punch (Sneddon 1965, eqs 6.1-6.3)
-# ============================================================================
+# Flat punch, Sneddon 1965 eqs 6.1-6.3
 
 def flat_sneddon_stress_center(D, a):
     """sigma_zz(0) = -(2*mu*D)/(pi*(1-nu)*a)"""
@@ -56,9 +40,7 @@ def flat_sneddon_load(D, a):
     return 4.0 * mu * a * D / (1.0 - nu)
 
 
-# ============================================================================
-# Sneddon analytical: frustum (flat-end cone) — mirrors compare_punches.py
-# ============================================================================
+# Frustum, as in compare_punches.py
 
 def frustum_contact_radius(D_target):
     """Invert D = a*tan(alpha)*arccos(b/a) for a >= b."""
@@ -80,7 +62,7 @@ def frustum_load(a):
 
 
 def frustum_stress_zz(rho, a):
-    """sigma_zz(rho, 0) under the frustum; corrected I_B / I_B' elliptic forms."""
+    """sigma_zz(rho, 0) under the frustum (I_B / I_B' elliptic forms)."""
     eps = a * np.tan(alpha)
     beta = b / a
     prefactor = -(2.0 * mu * eps) / (np.pi * a * (1.0 - nu))
@@ -112,10 +94,6 @@ def frustum_stress_zz(rho, a):
     I_B_prime = (beta / x) * (ellipk(m) - ellipkinc(np.arcsin(x), m))
     return prefactor * (I_A_prime + I_B_prime)
 
-
-# ============================================================================
-# Build rows
-# ============================================================================
 
 def make_row(D_nm):
     D = D_nm * 1e-6  # nm -> mm
@@ -151,12 +129,10 @@ write_csv(os.path.join(output_dir, "fp_vs_fec_stress_comparison.csv"),
 write_csv(os.path.join(output_dir, "fp_vs_fec_stress_to_5pct.csv"),
           range(300, 4801, 300))
 
-# ============================================================================
-# Self-test: force balance at the deepest row
-# ============================================================================
+# Force-balance self-test at the deepest row
 D = 4800 * 1e-6
 a = frustum_contact_radius(D)
-# Integrate in two pieces, skirting the integrable corner singularity at rho = b
+# Two pieces, skirting the integrable singularity at rho = b
 F_flat, _ = integrate.quad(lambda r: -frustum_stress_zz(r, a) * 2 * np.pi * r,
                            0.0, b * (1.0 - 1e-6), limit=400)
 F_cone, _ = integrate.quad(lambda r: -frustum_stress_zz(r, a) * 2 * np.pi * r,
@@ -167,9 +143,6 @@ print(f"\nForce-balance check at D = 4800 nm: "
       f"integral {F_int:.4f} N vs analytical {F_ana:.4f} N "
       f"(rel. err. {abs(F_int - F_ana) / F_ana:.2e})")
 
-# ============================================================================
-# LaTeX rows for manuscript Table 2 + prose values
-# ============================================================================
 print("\nLaTeX rows (Depth & sigma_FP(0) & sigma_FEC(0) & sbar_FP & dsbar & a/b):")
 for D_nm in range(300, 4801, 300):
     r = make_row(D_nm)

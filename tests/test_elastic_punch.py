@@ -1,8 +1,6 @@
 """
-Tests for the elastic punch of elastic_punch_contact.py on small, coarse
-sector meshes: its mesh, and its elastic solve under ring forces on its
-lower surface. Expected values come from exact geometry, uniaxial
-compression and equilibrium, not from the FEM itself.
+Tests for elastic_punch_contact.py's punch mesh and ring-force solve on coarse sector meshes,
+against exact geometry, uniaxial compression and equilibrium.
 """
 
 import numpy as np
@@ -17,7 +15,7 @@ B = 10.728
 ALPHA = np.radians(30.0)
 E_STAR = 200_000.0 / 0.9216
 H = ep.H_FACTOR * B
-H_MIN, GROWTH = 0.1, 0.6       # um; coarse on purpose, as in test_frustum_contact.py
+H_MIN, GROWTH = 0.1, 0.6       # um; coarse on purpose
 H_MAX = 0.1                    # largest element / b, twice the scripts' default
 BAND = 0.6                     # um; the frustum's flank band in these tests
 
@@ -92,8 +90,7 @@ def _median_flank_element_size(domain, facet_tags, r_lo, r_hi):
 
 
 def test_band_refines_the_punch_flank_to_the_edge_element_size():
-    # As on the substrate: with the band the frustum's flank stays at h_min
-    # over b < r < b + band, where the substrate can touch it
+    # With the band the flank stays at h_min over b < r < b + band
     sizes = {}
     for w in (0.0, BAND):
         domain, _, ft = ep.build_punch_mesh("fec", ep.H_FACTOR, H_MIN, GROWTH, MPI.COMM_WORLD,
@@ -131,11 +128,8 @@ def test_rigid_translation_has_a_flat_profile(fec_punch):
 
 
 def test_uniform_pressure_shortens_the_cylinder_by_F_H_over_E_A(fp_punch):
-    # A uniform pressure on the face of a cylinder with a frictionless top is
-    # uniaxial stress -p throughout: the face rises p H / E above the top,
-    # which carries p A. The flat facets of the curved side wall tilt off it
-    # and carry no traction, which costs this mesh 0.07-0.22 %; a top bonded
-    # to the shaft would shorten it 0.8-1.1 % less
+    # Uniform pressure on a cylinder with a frictionless top is uniaxial: the face rises p H / E
+    # and the top carries p A (faceted side wall costs 0.07-0.22 %)
     p0 = 1000.0
     nodes = fc.ring_nodes(H_MIN, GROWTH, r_out=B)
     _, area = ep.surface_profile(fp_punch, nodes)
@@ -164,8 +158,7 @@ def test_top_carries_the_ring_forces(fec_punch):
 
 
 def test_ring_profile_and_ring_forces_are_work_conjugate(fec_punch):
-    # sum_k F_k c_k = sum_i f_i u_i: the punch does the same work on the
-    # rings as the nodal forces do on its surface nodes
+    # Work: sum_k F_k c_k = sum_i f_i u_i
     nodes = fc.ring_nodes(H_MIN, GROWTH, r_out=B + BAND, band=BAND)
     forces = _handbook_ring_forces(fec_punch, nodes)
     ep.set_ring_forces(fec_punch, nodes, forces)

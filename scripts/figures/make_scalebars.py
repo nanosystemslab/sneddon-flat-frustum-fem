@@ -1,20 +1,14 @@
 """
-Generate standalone high-quality scale bar PNGs matching ParaView colormaps.
+Standalone scale-bar PNGs (displacement, Young's modulus, von Mises) matching the ParaView colormap.
 
-Data ranges pulled from simulation_parameters.json files.
-
-Displacement (frustum): 0 -- 0.687 mm
-Young's Modulus (flat punch): 200,000 -- 1,200,000 MPa  (200 -- 1200 GPa)
+Usage: python make_scalebars.py
 """
 
 import matplotlib.pyplot as plt
 import matplotlib as mpl
 import numpy as np
 
-# ---------- ParaView "Cool to Warm" (Moreland diverging) ----------
-# This is very close to matplotlib's 'coolwarm'.
-# If you use a different colormap in ParaView, swap this out.
-# Other common options: 'viridis', 'plasma', 'RdBu_r', 'jet'
+# Close to ParaView's "Cool to Warm"
 CMAP = 'coolwarm'
 
 
@@ -49,7 +43,6 @@ def make_scalebar(vmin, vmax, label, filename, cmap=CMAP,
     print(f'Saved: {filename}')
 
 
-# ---- Displacement (frustum) ----
 make_scalebar(
     vmin=0.0,
     vmax=0.687,
@@ -58,8 +51,6 @@ make_scalebar(
     num_ticks=6,
 )
 
-# ---- Young's Modulus (flat punch) ----
-# Shown in GPa for readability
 make_scalebar(
     vmin=200,
     vmax=1200,
@@ -68,7 +59,6 @@ make_scalebar(
     num_ticks=6,
 )
 
-# ---- Von Mises Stress (shared range for both geometries) ----
 make_scalebar(
     vmin=0.0,
     vmax=772189,

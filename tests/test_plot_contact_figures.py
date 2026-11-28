@@ -1,7 +1,4 @@
-"""
-Tests for the probe-scale figures of the contact FEM (plot_contact_figures.py),
-on a synthetic run laid out like frustum_contact.py's output.
-"""
+"""Tests for plot_contact_figures.py on a synthetic frustum_contact.py run."""
 
 import json
 
@@ -23,10 +20,7 @@ def _row(D, F_fem, F_ref, a_fem, a_ref):
 
 @pytest.fixture(scope="module")
 def run_dir(tmp_path_factory):
-    # Handbook values with the FEM's 0.9 % excess load, the area it loses at
-    # the rim of the discretized contact, a finite pressure where the handbook
-    # one is singular (inf), penalty jumps in the pointwise pressure, ring
-    # averages on rings one element wide and the frustum's measured contact edge
+    # Handbook values with FEM-like errors: excess load, lost rim area, finite edge pressure, penalty jumps
     path = tmp_path_factory.mktemp("mesh_h1_g0.3")
     r = np.unique(np.concatenate([np.linspace(0.0, 0.9 * B, 10),
                                   B * (1.0 + np.array([-1e-3, -1e-4, 0.0, 1e-4, 1e-3])),
@@ -66,8 +60,7 @@ def run_dir(tmp_path_factory):
 
 
 def test_frustum_is_compared_with_the_flat_punch_on_the_same_mesh():
-    # Both punches lose area at the rim of the discretized contact (the FEM
-    # flat punch's radius is 9.999 < b); the area difference on one mesh cancels it
+    # The rim area loss cancels in the difference on one mesh
     summary = {"geometry": {"b_um": 10.0},
                "results": {"fp": [_row(0.5, 1000.0, 990.0, 9.999, 10.0)],
                            "fec": [_row(0.5, 1000.3, 990.2, 10.009, 10.011)]}}
@@ -80,8 +73,7 @@ def test_frustum_is_compared_with_the_flat_punch_on_the_same_mesh():
 
 
 def test_frustum_area_change_comes_from_its_measured_contact_edge():
-    # With the edge measured on rays, the frustum's area is pi a_edge^2 and the
-    # flat punch's is pi b^2: the flat face is in contact up to its rim
+    # Areas from the ray-measured edge: pi a_edge^2 and pi b^2
     fec = _row(0.5, 1000.3, 990.2, 10.009, 10.011)
     fec["contact_edge_um"] = 10.0105
     summary = {"geometry": {"b_um": 10.0},
@@ -124,12 +116,11 @@ def _panel_letters(fig):
 
 
 def test_fem_figure_puts_displacement_pressure_and_frustum_against_fp_in_one(run_dir):
-    # The journal's limit on figures: the three two-panel figures become one, lettered (a) to (f)
     summary = pcf.load_summary(run_dir)
     fig = pcf.plot_fem_vs_handbook(run_dir, summary, 0.8425, pcf.series_styles())
     assert len(fig.axes) == 6
     assert _panel_letters(fig) == ["(a)", "(b)", "(c)", "(d)", "(e)", "(f)"]
-    # Each row is the figure it replaces: displacement, pressure (log), frustum against FP
+    # Rows: displacement, pressure (log), frustum against FP
     assert [ax.get_yscale() for ax in fig.axes] == ["linear", "linear", "log", "log", "linear", "linear"]
     plt.close(fig)
 

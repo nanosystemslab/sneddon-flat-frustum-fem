@@ -1,33 +1,17 @@
 """
-Handbook reference solutions for a rigid truncated cone (flat-ended cone, FEC)
-and a rigid cylindrical flat punch (FP) indenting an elastic half-space.
+Handbook solutions for a rigid truncated cone (FEC) and flat punch (FP) on an
+elastic half-space: Popov, Hess & Willert, Handbook of Contact Mechanics (2019),
+Sects. 2.3 (MDR), 2.5.1 (FP) and 2.5.9 (truncated cone, Ejike 1969).
 
-Reference: V. L. Popov, M. Hess, E. Willert, Handbook of Contact Mechanics:
-Exact Solutions of Axisymmetric Contact Problems (Springer, 2019),
-doi:10.1007/978-3-662-58709-6
-  - Sect. 2.3:   method of dimensionality reduction (MDR), Eqs. (2.6)-(2.17)
-  - Sect. 2.5.1: cylindrical flat punch, Eqs. (2.18)-(2.22)
-  - Sect. 2.5.9: truncated cone, Eqs. (2.71)-(2.76). The truncated-cone
-                 solution was first published by Ejike (1969), as cited in
-                 the handbook.
-
-Conventions
------------
-- alpha is the cone half-angle measured from the indenter axis (paper
-  convention). The handbook's slope angle theta is measured from the surface,
-  so tan(theta) = cot(alpha).
-- d, F and p are positive in compression; w is the downward surface
-  displacement (handbook sign convention, w = d under a flat contact).
-- E* = E / (1 - nu^2) for a rigid indenter (Eq. 2.1).
-- Any consistent units (the FEM uses um, uN, MPa).
+alpha is the half-angle from the indenter axis (handbook tan(theta) = cot(alpha));
+d, F, p positive in compression, w downward. Any consistent units.
 """
 
 import numpy as np
 from scipy.integrate import quad
 from scipy.optimize import brentq, minimize_scalar
 
-# Results are restricted to small strain: mean contact strain p_m / E*
-# (= 2 d / (pi b) for a flat punch of radius b) of at most 5 %.
+# Mean contact strain p_m / E* (= 2 d / (pi b) for a flat punch) limit
 SMALL_STRAIN_LIMIT = 0.05
 
 
@@ -36,9 +20,7 @@ def reduced_modulus(E, nu):
     return E / (1.0 - nu**2)
 
 
-# ============================================================================
 # Truncated cone (FEC), handbook Sect. 2.5.9
-# ============================================================================
 
 def profile(r, b, alpha):
     """Eq. (2.71): f(r) = 0 for r <= b, (r - b) cot(alpha) for r > b."""
@@ -75,21 +57,14 @@ def mean_contact_strain(d, b, alpha):
 
 
 def small_strain_depth(b, strain=SMALL_STRAIN_LIMIT):
-    """
-    Largest depth with both punches at or below the mean-strain limit. The flat
-    punch, with the smaller contact, reaches it first: 2 d / (pi b) = strain.
-    """
+    """Largest depth within the mean-strain limit; the flat punch reaches it first."""
     return 0.5 * np.pi * b * strain
 
 
 def pressure(r, a, b, alpha, E_star):
     """
-    Eq. (2.75): contact pressure p(r) = -sigma_zz(r, 0) at contact radius a.
-
-    The integrands of Eq. (2.75) are singular at their lower limits. The
-    substitutions x = b cosh(t) (r < b) and x = r cosh(u) (b < r < a) make
-    them smooth. p is logarithmically singular at the flat-to-cone junction
-    r = b (returned as inf) and zero from the contact edge r = a outward.
+    Eq. (2.75): contact pressure at contact radius a. cosh substitutions remove
+    the endpoint singularities; p(b) = inf (log singular).
     """
     r_arr = np.atleast_1d(np.asarray(r, dtype=float))
     pref = E_star / (np.pi * np.tan(alpha))
@@ -112,10 +87,7 @@ def pressure(r, a, b, alpha, E_star):
 
 
 def surface_displacement(r, a, b, alpha):
-    """
-    Downward surface displacement w(r) at contact radius a: w = d - f(r)
-    inside the contact (Eq. 2.71), Eq. (2.76) outside it.
-    """
+    """Downward surface displacement: d - f(r) inside (Eq. 2.71), Eq. (2.76) outside."""
     r_arr = np.atleast_1d(np.asarray(r, dtype=float))
     phi0 = np.arccos(b / a)
     d = depth_from_radius(a, b, alpha)
@@ -149,11 +121,7 @@ def solution_at_depth(d, b, alpha, E, nu):
     }
 
 
-# ============================================================================
-# The flat-punch criterion along xi = d tan(alpha) / b
-# ============================================================================
-# With x = a / b, Eq. (2.72) makes xi, the area ratio and the load ratio at equal
-# depth functions of x alone, so they hold for any b and alpha.
+# Flat-punch criterion in xi = d tan(alpha) / b; with x = a / b everything depends on x alone
 
 def xi_from_radius_ratio(x):
     """xi = d tan(alpha) / b = x arccos(1 / x), from Eq. (2.72)."""
@@ -197,9 +165,7 @@ def half_angle_at_xi(xi, strain=SMALL_STRAIN_LIMIT):
     return float(np.arctan(xi / small_strain_depth(1.0, strain)))
 
 
-# ============================================================================
 # Cylindrical flat punch (FP), handbook Sect. 2.5.1
-# ============================================================================
 
 def fp_force(d, b, E_star):
     """Eq. (2.20): F = 2 E* b d."""
@@ -222,14 +188,9 @@ def fp_surface_displacement(r, d, b):
     return np.where(r <= b, d, w_out)
 
 
-# ============================================================================
-# Rounded edge, by the MDR (handbook Sect. 2.3); parabolic flat punch Sect. 2.5.14
-# ============================================================================
-# Flat land r <= r1, a circular arc of radius rho tangent to it, then the flank
-# of half-angle alpha, or for alpha = 0 the flat punch's vertical wall. b stays
-# the sharp-corner radius, where flank and face would meet: the dimension a
-# profile of the probe measures. The handbook's closed form replaces the arc
-# with a parabola, which is good only while the contact stays low on the arc.
+# Rounded edge by the MDR (handbook Sect. 2.3): land r <= r1, arc of radius rho, then
+# flank (alpha = 0: vertical wall). b stays the sharp-corner radius. The exact arc is
+# used, not the handbook's parabola (Sect. 2.5.14).
 
 def rounded_arc_limits(b, alpha, rho):
     """Radii where the arc starts on the land and ends on the flank (r2 = b for the flat punch)."""
@@ -258,11 +219,7 @@ def rounded_slope(r, b, alpha, rho):
 
 
 def _rounded_integrals(a, b, alpha, rho):
-    """
-    I0 = int_0^a f'(r) dr / sqrt(a^2 - r^2) and I2 = the same with (r/a)^2, with
-    r = a sin(t) so that dr / sqrt(a^2 - r^2) = dt. The arc is numerical, the
-    flank closed-form: the sharp frustum's arccos(b/a) terms of Eq. (2.72).
-    """
+    """I0 = int_0^a f' dr / sqrt(a^2 - r^2), I2 = same with (r/a)^2; r = a sin(t), flank closed-form."""
     r1, r2 = rounded_arc_limits(b, alpha, rho)
     if a <= r1:
         return 0.0, 0.0
@@ -367,11 +324,8 @@ def rounded_peak_pressure(a, b, alpha, rho, E_star):
     return float(res.x), float(-res.fun)
 
 
-# ============================================================================
-# Tilted flat punch in full contact: depth d at the face centre, leading edge at phi = 0
-# ============================================================================
-# The surface w = d + r tan(theta) cos(phi) over the whole face superposes the
-# flat punch and the rotated punch: linear, so the load does not see the tilt.
+# Tilted flat punch in full contact (depth d at the face centre, leading edge at phi = 0):
+# superposition of the flat and rotated punch, so the load does not see the tilt
 
 def tilted_fp_pressure(r, phi, d, theta, b, E_star):
     """p = (E*/pi) (d + 2 r tan(theta) cos(phi)) / sqrt(b^2 - r^2); negative means this contact cannot hold."""
@@ -394,28 +348,18 @@ def tilted_fp_liftoff_angle(d, b):
 
 
 def first_contact_offset(theta, b, alpha=0.0, rho=0.0):
-    """
-    Height of the face centre above the surface when the punch first touches.
-    The point of the arc whose tangent is level at this tilt is lowest:
-    r1 sin(theta) + rho (1 - cos(theta)); b sin(theta) for a sharp corner.
-    """
+    """Face-centre height at first touch: r1 sin(theta) + rho (1 - cos(theta))."""
     r1, _ = rounded_arc_limits(b, alpha, rho)
     return r1 * np.sin(theta) + rho * (1.0 - np.cos(theta))
 
 
 def tilted_flank_width(phi, d, theta, b, alpha):
-    """
-    Estimate of a tilted frustum's flank contact at azimuth phi, in full contact:
-    the sharp result a - b = b xi^2 / 2 with the depth and flank angle local to
-    that side, since the edge's stress intensity goes as d + 2 b tan(theta) cos(phi).
-    """
+    """Estimated flank contact width at azimuth phi: a - b = b xi^2 / 2 with local depth and angle."""
     d_local = max(d + 2.0 * b * np.tan(theta) * np.cos(phi), 0.0)
     return 0.5 * (d_local * np.tan(alpha + theta * np.cos(phi)))**2 / b
 
 
-# ============================================================================
 # Radial displacement, which the contact law leaves out (Harding & Sneddon 1945)
-# ============================================================================
 
 def radial_edge_displacement(d, nu):
     """Radial surface displacement at a flat punch's edge, Harding & Sneddon Eq. (3.3.5): -(1-2 nu) d / (pi (1-nu))."""
@@ -423,27 +367,14 @@ def radial_edge_displacement(d, nu):
 
 
 def radial_load_excess(d, b, nu):
-    """
-    Estimate, not a solution, of the load the reference-gap law misses: the
-    material at the edge came from radius b + |u_r|, so F / F_Sneddon - 1 = |u_r| / b.
-    """
+    """Estimate of the load the reference-gap law misses: F / F_Sneddon - 1 = |u_r| / b."""
     return abs(radial_edge_displacement(d, nu)) / b
 
 
-# ============================================================================
-# Ring averages, to compare with the FEM's ring-averaged contact pressure
-# ============================================================================
-
 def ring_average(p, nodes, n=48):
     """
-    Averages of the pressure p(r) over rings weighted by the hat functions of
-    the nodes 0 = r_0 < r_1 < ... (piecewise linear, N_k(r_j) = 1 if j = k else 0):
-        p_k = int p N_k r dr / int N_k r dr.
-    The hats sum to one, so sum_k p_k 2 pi int N_k r dr is the load inside the
-    last node. Each hat side is integrated by n-point Gauss-Legendre after
-    r = lo + (hi - lo)(1 - cos(pi t))/2, which clusters the points at both ends
-    and removes the inverse-square-root (flat punch) and logarithmic (frustum)
-    singularities at r = b when b is a node.
+    Hat-weighted ring averages p_k = int p N_k r dr / int N_k r dr (as the FEM's
+    ring_pressure). Cosine-clustered Gauss points handle the r = b singularity.
     """
     nodes = np.asarray(nodes, dtype=float)
     x, w = np.polynomial.legendre.leggauss(n)

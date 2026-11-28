@@ -1,12 +1,7 @@
 """
-Read of the tilted and composite runs from their Koa logs, including runs that have not
-finished and written simulation_parameters.json. Uses the newest log of each run in
-logs/koa/ (pulled by hpc/koa/sync_from_koa.sh); each run's stiffness k = F/D comes from
-the aligned half model with the same mesh arguments (aligned_run). The polycarbonate
-master curve reads the 16 nm FP runs through logged_depths. The tables in the paper come
-from scripts/imperfection_results.py.
+Progress of the tilted and composite runs read from their newest Koa logs in logs/koa/, finished or not.
 
-    python scripts/imperfect_progress.py
+Usage: python scripts/imperfect_progress.py
 """
 import json
 import re
@@ -37,8 +32,7 @@ def newest_logs(logs_dir=None):
 
 
 def aligned_run(name):
-    """The aligned half model with the same mesh arguments as the tilted or composite run name:
-    tilt_<deg>deg_h<h><suffix> -> tilt_0deg_h<h><suffix>, composite_<deg>deg_r<r>_h<h> -> tilt_0deg_h<h>."""
+    """Name of the aligned half model with the same mesh arguments as a tilted or composite run."""
     m = re.fullmatch(r"tilt_[\d.]+deg_h(\d+)(\S*)", name) or re.fullmatch(r"composite_[\d.]+deg_r\d+_h(\d+)()", name)
     return f"tilt_0deg_h{m.group(1)}{m.group(2)}" if m else None
 

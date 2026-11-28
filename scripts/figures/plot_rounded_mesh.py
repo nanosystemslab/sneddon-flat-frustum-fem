@@ -1,11 +1,7 @@
 """
-The meshes of the rounded-edge runs at the punch edge: the y = 0 symmetry face of the
-substrate, with the rounded FEC and FP drawn at first contact above it (true scale), the
-arc's ends r1 and r2, the sharp corner b, and the MDR contact radius at 1 % and 5 % mean
-strain. Each mesh is rebuilt as imperfect_contact.py builds it (L = 100 b, growth 0.3,
-24 nm strip beyond b and r_e inside it) and its face cached in <out-dir>/mesh_slices/.
+Rounded-edge run meshes at the punch edge (y = 0 face) with the rounded FEC and FP at first contact and the MDR contact radii at 1 % and 5 % strain.
 
-Run from the repo root:
+Usage (from the repo root):
     python scripts/figures/plot_rounded_mesh.py [--out-dir figures_contact] [--rebuild]
 """
 import argparse

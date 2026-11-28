@@ -1,19 +1,8 @@
 """
-Radial displacement of the substrate's top surface around the punch edge at
-the small-strain limit (842.5 nm), for the flat punch and the frustum, against
-the half-space flat punch's u_r(b) = -(1 - 2 nu) D / (pi (1 - nu)).
+Substrate radial displacement around the punch edge at D = 842.5 nm, flat punch
+and frustum, against the half-space u_r(b) = -(1 - 2 nu) D / (pi (1 - nu)).
 
-frustum_contact.py, like the handbook, measures the gap vertically at the
-reference position and leaves u_r out of it. On the frustum's flank the full
-first-order gap also has cot(alpha) (u_r of the substrate - u_r of the punch);
-this measures how large that term is next to the 11 nm of flank contact.
-
-A small, coarse domain is enough, since u_r varies slowly across the edge:
-L = 20 b, h_min = 20 nm, growth 0.3 (loads about 4 % above the handbook),
-MUMPS; about 10 min on the Mac.
-
-Run from the repo root:
-    python scripts/radial_displacement.py
+Usage (from the repo root): python scripts/radial_displacement.py
 """
 import sys
 from pathlib import Path

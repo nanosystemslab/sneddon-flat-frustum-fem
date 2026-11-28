@@ -1,10 +1,6 @@
 """
-Tests for the handbook truncated-cone (FEC) and flat-punch (FP) solutions.
-
-Expected values come from outside the module: hand evaluation of the
-handbook formulas at round arguments, the manuscript's Table 2 (audited
-independently), the complete-cone and flat-punch limits, and Boussinesq's
-point-load far field.
+Tests for the handbook frustum (FEC) and flat-punch (FP) solutions, against hand
+evaluation, the manuscript's Table 2, the cone and FP limits and Boussinesq's far field.
 """
 
 import numpy as np
@@ -75,19 +71,17 @@ def test_reproduces_manuscript_table_2(d_nm, p_center_fec, p_center_fp, dsigma_p
 
 
 def test_contact_area_within_0p2_percent_up_to_831_nm():
-    # Revision item 9: at 831 nm the area has grown 0.2 % (a/b = 1.000999)
+    # At 831 nm the area has grown 0.2 % (a/b = 1.000999)
     assert 100 * an.solution_at_depth(0.831, B, ALPHA, E, NU)["area_change"] == pytest.approx(0.1999, abs=2e-4)
 
 
 def test_mean_contact_strain_at_700_nm():
-    # p_m / E*: flat punch 2 d / (pi b) = 4.1539 %; the frustum spreads the load
-    # over a slightly larger area (Table 2: -0.118 %), giving 4.1490 %
+    # p_m / E*: FP 4.1539 %, frustum 4.1490 % (Table 2: -0.118 %)
     assert an.mean_contact_strain(0.7, B, ALPHA) == pytest.approx(0.041490, abs=2e-6)
 
 
 def test_flat_punch_reaches_the_5_percent_strain_limit_first_at_842_nm():
-    # Flat punch: 2 d / (pi b) = 0.05 at d = 0.025 pi b = 842.575 nm. The
-    # frustum's contact is a little larger there, so it stays just below 5 %.
+    # FP: 2 d / (pi b) = 0.05 at 842.575 nm; the frustum stays just below
     assert an.SMALL_STRAIN_LIMIT == 0.05
     d = an.small_strain_depth(B)
     assert d == pytest.approx(0.842575, abs=1e-6)
@@ -152,10 +146,7 @@ def test_flat_punch_surface_displacement():
 
 
 def _hat_integrals(nodes, k, I0, I1):
-    """
-    int N_k f dr for the hat N_k of nodes[k], from antiderivatives I0 of f and
-    I1 of r f: N_k = (r - r0)/(r1 - r0) rising, (r2 - r)/(r2 - r1) falling.
-    """
+    """int N_k f dr for the hat N_k of nodes[k], from antiderivatives I0 of f and I1 of r f."""
     total = 0.0
     if k > 0:
         r0, r1 = nodes[k - 1], nodes[k]
@@ -177,8 +168,7 @@ def test_ring_average_of_a_uniform_pressure_is_that_pressure():
 
 
 def test_ring_average_of_the_flat_punch_pressure_across_its_singular_edge():
-    # Closed form from the antiderivatives of r / sqrt(b^2 - r^2) and
-    # r^2 / sqrt(b^2 - r^2); the last hat ends at the edge, where p ~ (b - r)^(-1/2)
+    # Closed form; the last hat ends at the singular edge
     d = 0.7
     nodes = B * np.array([0.0, 0.5, 0.9, 0.99, 0.999, 1.0])
     I0 = lambda r: -np.sqrt(B**2 - r**2)
@@ -190,8 +180,7 @@ def test_ring_average_of_the_flat_punch_pressure_across_its_singular_edge():
 
 
 def test_ring_averages_add_up_to_the_frustum_load():
-    # The hats sum to one, so the ring averages weighted by the ring areas add up
-    # to the load, across the log singularity at r = b and the contact edge r = a
+    # Hats sum to one: ring averages times areas give the load
     a = an.radius_from_depth(4.8, B, ALPHA)
     nodes = np.array([0.0, 0.5 * B, 0.9 * B, 0.99 * B, B, 0.5 * (B + a), a, 1.1 * a])
     p = an.ring_average(lambda r: an.pressure(r, a, B, ALPHA, E_STAR), nodes)
@@ -200,9 +189,7 @@ def test_ring_averages_add_up_to_the_frustum_load():
     assert p[-1] == pytest.approx(0.0, abs=1e-6 * p[0])     # its hat is mostly outside the contact
 
 
-# ----------------------------------------------------------------------------
-# The flat-punch criterion along xi = D tan(alpha) / b
-# ----------------------------------------------------------------------------
+# Flat-punch criterion in xi = D tan(alpha) / b
 
 @pytest.mark.parametrize("b, alpha_deg", [(B, 30.0), (50.0, 72.0), (1.0, 10.0)])
 @pytest.mark.parametrize("x", [1.001, 1.1, 2.0, 20.0])
@@ -263,10 +250,7 @@ def test_half_angle_at_xi_gives_that_excess_on_the_full_solution(strain):
     assert an.solution_at_depth(d, B, alpha, E, NU)["F_ratio_minus_1"] == pytest.approx(0.01, rel=1e-8)
 
 
-# ---------------------------------------------------------------------------
-# Rounded edge: flat land, circular arc tangent to it, then the flank (or, for
-# the flat punch, alpha = 0, the vertical wall). b stays the sharp-corner radius.
-# ---------------------------------------------------------------------------
+# Rounded edge: land, tangent arc, flank (vertical wall for the FP); b is the sharp-corner radius
 
 @pytest.mark.parametrize("alpha", [0.0, ALPHA])
 def test_rounded_profile_starts_flat_and_ends_on_the_flank(alpha):
@@ -320,8 +304,7 @@ def test_rounded_flat_punch_follows_the_handbook_parabola_for_shallow_contact():
 
 
 def test_rounded_frustum_and_flat_punch_with_one_land_coincide_until_the_arc_ends():
-    # Same land and edge radius: identical surfaces up to the frustum's end of arc, so
-    # identical contact, by the MDR depending only on f inside the contact
+    # Identical surfaces inside the contact give identical contact (MDR)
     rho = 0.2
     r1, r2 = an.rounded_arc_limits(B, ALPHA, rho)
     fp_b = r1 + rho                              # flat punch with the same land
@@ -391,9 +374,7 @@ def test_rounded_peak_pressure_lies_inside_the_contact_and_above_the_centre():
     assert p_peak > an.rounded_pressure(np.array([0.0]), a, B, 0.0, rho, E_STAR)[0]
 
 
-# ---------------------------------------------------------------------------
 # Tilted flat punch in full contact, depth d at the face centre
-# ---------------------------------------------------------------------------
 
 def test_tilted_fp_pressure_integrates_to_the_untilted_load_and_the_moment():
     d, theta = 0.8425, np.radians(1.0)
@@ -447,9 +428,7 @@ def test_tilted_flank_width_reduces_to_the_untilted_flank_and_is_wider_on_the_le
             > an.tilted_flank_width(np.pi, d, theta, B, ALPHA) > 0.0)
 
 
-# ---------------------------------------------------------------------------
 # Radial displacement left out of the contact law (Harding & Sneddon 1945)
-# ---------------------------------------------------------------------------
 
 def test_radial_edge_displacement_at_the_strain_limit():
     assert an.radial_edge_displacement(0.8425, 0.28) == pytest.approx(-0.1639, abs=5e-5)

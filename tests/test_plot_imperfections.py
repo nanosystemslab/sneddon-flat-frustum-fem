@@ -1,9 +1,6 @@
 """
-Which tilted runs the tilt figure may use for the frustum's contact edge around the rim.
-The flank contact at 842.5 nm is about 11 nm: at h_min = 16 nm the aligned FEM reads 4.6 nm,
-at 8 nm 8.8 nm and at 4 nm 10.5 nm, so only runs at 8 nm or finer can show it. Runs written
-before edge search version 2 could miss a flank strip past a gap at the corner, so their
-rings are left out.
+Which tilted runs the tilt figure uses for the frustum's contact edge: h_min <= 8 nm
+(the ~11 nm flank strip is unresolved at 16 nm) and edge search version 2 only.
 """
 import json
 import os
@@ -48,8 +45,7 @@ def test_runs_from_the_old_edge_search_are_left_out(tmp_path):
 
 
 def test_edge_runs_take_a_frustum_only_rerun_from_its_edge_folder(tmp_path):
-    """tilt_1deg_h4_edge reruns only the frustum on tilt_1deg_h4's mesh with edge search 2,
-    beside the old run, whose loads and areas stay in use."""
+    """tilt_*_edge supplies the frustum's rings; the old run's loads and areas stay in use."""
     _run(tmp_path, "tilt_1deg_h4", edge_search=None)
     _run(tmp_path, "tilt_1deg_h4_edge")
     _run(tmp_path, "tilt_0deg_h4_edge")
@@ -64,8 +60,7 @@ def test_edge_curves_are_labelled_by_tilt_and_mesh_size():
 
 
 def test_each_edge_run_has_the_aligned_ring_of_its_own_mesh_as_reference(tmp_path):
-    """Panel (c) draws the aligned ring on the same mesh, which shows how short of the
-    estimate the mesh reads the flank strip; an aligned run from the old edge search is not used."""
+    """Panel (c) uses the aligned ring on the same mesh, never from edge search version 1."""
     _run(tmp_path, "tilt_0deg_h4_edge")
     _run(tmp_path, "tilt_0deg_h8")
     _run(tmp_path, "tilt_0deg_h4", edge_search=None)

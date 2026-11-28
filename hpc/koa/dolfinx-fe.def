@@ -1,24 +1,14 @@
-# Apptainer image for the Koa (UH Manoa HPC) runs of frustum_contact.py.
-#
-# Same recipe as the buckler FE project's image, so an existing ~/dolfinx-fe.sif
-# is reused as is. Koa's home is mounted noexec and apptainer is only on the
-# compute nodes, so build it there, with enough memory for the SIF step (~24G):
-#
+# Apptainer image for the Koa runs; build on a compute node (~24G for the SIF step):
 #   srun -p sandbox -c 4 --mem=24G -t 120 --pty bash
 #   export APPTAINER_TMPDIR=/tmp/$USER/aptmp APPTAINER_CACHEDIR=/tmp/$USER/apcache
 #   mkdir -p "$APPTAINER_TMPDIR" "$APPTAINER_CACHEDIR"
 #   apptainer build "$HOME/dolfinx-fe.sif" hpc/koa/dolfinx-fe.def
-#
-# pytest is not in the image; run_tests.slurm installs it into node-local /tmp.
-# matplotlib (3.9.2, checked 2026-11-05) comes with the dolfinx/lab base and the
-# figure tests import it; LaTeX is not in the image, so figures fall back to usetex off.
 
 Bootstrap: docker
 From: dolfinx/lab:v0.9.0
 
 %post
-    # gmsh 4.13.1 matches the local mesher (the stock dolfinx/lab gmsh is a dev
-    # build); drop the image's wrapper so the pip gmsh is the one imported.
+    # Match the local gmsh 4.13.1; drop the image's wrapper so the pip gmsh is imported.
     pip install meshio h5py scipy gmsh==4.13.1
     rm -f /usr/local/lib/gmsh.py
 

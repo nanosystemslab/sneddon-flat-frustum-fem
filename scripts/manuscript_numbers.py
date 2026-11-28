@@ -1,11 +1,7 @@
 """
-Recompute the rigid-punch FEM numbers quoted in the manuscript from results_koa/ and the
-handbook solution, and report whether each one appears in the text, so that a rewrite
-cannot drift from the data. Run from the repo root:
+Recompute the rigid-punch FEM numbers quoted in the manuscript and flag any not found in the text.
 
-    python scripts/manuscript_numbers.py path/to/manuscript.tex
-
-A MISSING line means the value printed here is not in the text as formatted here.
+Usage (from the repo root): python scripts/manuscript_numbers.py path/to/manuscript.tex
 """
 import json
 import sys

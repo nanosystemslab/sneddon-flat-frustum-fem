@@ -1,9 +1,8 @@
-"""
-Flat Cylindrical Punch — copied directly from Rocheville_Final_indent.ipynb
-Only addition: saves interface profile data to results_flat_punch/ at the end.
+"""Bonded elastic flat cylindrical punch on a steel substrate, compared with Sneddon's rigid-punch solution.
+
+Usage: python flat_punch.py
 """
 
-# === Cell 1: Imports and Setup ===
 import sys
 import numpy as np
 import gmsh
@@ -26,12 +25,11 @@ from petsc4py import PETSc
 
 import matplotlib.pyplot as plt
 import matplotlib
-matplotlib.use('Agg')  # Non-interactive backend for saving plots
+matplotlib.use('Agg')
 
-# Optional: personal figure-styling module. Falls back to matplotlib
-# defaults if `figure_style` is not importable (set FIGURE_STYLE_DIR to its parent folder).
+# Optional personal figure style; set FIGURE_STYLE_DIR to its parent folder.
 try:
-    if os.environ.get("FIGURE_STYLE_DIR"):          # the folder that holds figure_style/
+    if os.environ.get("FIGURE_STYLE_DIR"):
         sys.path.append(os.environ["FIGURE_STYLE_DIR"])
     from figure_style.style import apply_style, save_figure  # noqa: E402
 except ImportError:
@@ -52,35 +50,27 @@ plt.rcParams["text.latex.preamble"] = (
 print(f"DOLFINx version: {dolfinx.__version__}")
 print(f"Running on {MPI.COMM_WORLD.size} MPI process(es)")
 
-# === Cell 2: Geometry Parameters ===
 # All dimensions in mm, pressures in MPa
 
-# Substrate geometry
 R_substrate = 3.0      # mm radius
 H_substrate = 3.0      # mm height
 
-# Punch geometry
 R_punch = 0.5          # mm radius (solve at convenient scale, rescale later)
 H_punch = 1.0          # mm height
 
-# Applied pressure
 P_applied = 100000.0     # MPa applied to top of punch
 
-# Mesh sizing - DISTANCE FIELD PARAMETERS
 mesh_size_min = 0.008           # mm finest mesh at interface (stress singularity)
 mesh_size_max = 0.5            # mm coarsest mesh far field
 refinement_distance = 1.5      # mm distance over which mesh transitions
 dist_min = 0.1                 # mm keep finest mesh within this distance
 
-# Material tags for physical groups
 SUBSTRATE_TAG = 1
 PUNCH_TAG = 2
 
-# Boundary tags
 BOTTOM_TAG = 10
 TOP_PUNCH_TAG = 11
 
-# Create timestamped output directory
 timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
 output_dir = f"results_flat_punch"
 
@@ -95,38 +85,32 @@ print(f"  Transition distance: {refinement_distance} mm")
 print(f"  Fine region: within {dist_min} mm of interface")
 print(f"\nOutput directory: {output_dir}/")
 
-# === Cell 3: Mesh Generation with Distance Field Refinement ===
 gmsh.initialize()
 gmsh.model.add("nanoindentation_3d_refined")
 
-# Create substrate cylinder
 substrate = gmsh.model.occ.addCylinder(
-    0, 0, 0,           # center at origin
-    0, 0, H_substrate,  # extends in +z direction
-    R_substrate         # radius
+    0, 0, 0,
+    0, 0, H_substrate,
+    R_substrate
 )
 
-# Create punch cylinder on top of substrate
 punch = gmsh.model.occ.addCylinder(
-    0, 0, H_substrate,      # starts at top of substrate
-    0, 0, H_punch,          # extends upward
-    R_punch                 # smaller radius
+    0, 0, H_substrate,
+    0, 0, H_punch,
+    R_punch
 )
 
-# Boolean fragment creates conforming interface so nodes are shared
+# Fragment gives a conforming (node-sharing) interface.
 all_volumes, volume_map = gmsh.model.occ.fragment([(3, substrate)], [(3, punch)])
 
 gmsh.model.occ.synchronize()
 
-# Identify which volumes are substrate vs punch based on volume
-# Substrate will be larger volume
 volumes = gmsh.model.getEntities(dim=3)
 volume_sizes = []
 for dim, tag in volumes:
     mass = gmsh.model.occ.getMass(dim, tag)
     volume_sizes.append((tag, mass))
 
-# Sort by volume
 volume_sizes.sort(key=lambda x: x[1], reverse=True)
 
 # Largest volume is substrate, smallest is punch
@@ -136,14 +120,12 @@ punch_vol = volume_sizes[1][0]
 print(f"Substrate volume tag: {substrate_vol}")
 print(f"Punch volume tag: {punch_vol}")
 
-# Create physical groups to become cell tags
 gmsh.model.addPhysicalGroup(3, [substrate_vol], SUBSTRATE_TAG)
 gmsh.model.setPhysicalName(3, SUBSTRATE_TAG, "Steel_Substrate")
 
 gmsh.model.addPhysicalGroup(3, [punch_vol], PUNCH_TAG)
 gmsh.model.setPhysicalName(3, PUNCH_TAG, "Diamond_Punch")
 
-# Mark boundary surfaces
 all_surfaces = gmsh.model.getEntities(dim=2)
 
 bottom_surfaces = []
@@ -154,11 +136,9 @@ for dim, tag in all_surfaces:
     z = com[2]
     r = np.sqrt(com[0]**2 + com[1]**2)
 
-    # Bottom surface (z ≈ 0)
     if abs(z) < 1e-6:
         bottom_surfaces.append(tag)
 
-    # Top of punch (z ≈ H_substrate + H_punch, r < R_punch)
     if abs(z - (H_substrate + H_punch)) < 1e-3 and r < R_punch + 1e-3:
         top_punch_surfaces.append(tag)
 
@@ -172,46 +152,34 @@ print(f"\nBoundary surfaces:")
 print(f"  Bottom surfaces: {len(bottom_surfaces)}")
 print(f"  Top punch surfaces: {len(top_punch_surfaces)}")
 
-# ===================================================================
-# DISTANCE-BASED MESH REFINEMENT
-# ===================================================================
-# Fine mesh near interface,
-# gradually get coarser
 
 print(f"\nConfiguring distance field mesh refinement...")
 
-# Identify interface surfaces by the nodes
 punch_surfaces = gmsh.model.getBoundary([(3, punch_vol)], oriented=False)
 interface_surfaces = []
 
 for dim, tag in punch_surfaces:
     if dim == 2:
-        # Get center of mass of surface
         com = gmsh.model.occ.getCenterOfMass(dim, tag)
         z = com[2]
-        # Interface is at z ≈ H_substrate, where punch meets substrate
         if abs(z - H_substrate) < 0.1:
             interface_surfaces.append(tag)
 
 print(f"  Interface surfaces identified: {interface_surfaces}")
 
-# Create distance field from interface surfaces
 field_distance = gmsh.model.mesh.field.add("Distance")
 gmsh.model.mesh.field.setNumbers(field_distance, "SurfacesList", interface_surfaces)
 gmsh.model.mesh.field.setNumber(field_distance, "Sampling", 100)
 
-# Create threshold field, assign size to distance
 field_threshold = gmsh.model.mesh.field.add("Threshold")
 gmsh.model.mesh.field.setNumber(field_threshold, "InField", field_distance)
 gmsh.model.mesh.field.setNumber(field_threshold, "SizeMin", mesh_size_min)
 gmsh.model.mesh.field.setNumber(field_threshold, "SizeMax", mesh_size_max)
-gmsh.model.mesh.field.setNumber(field_threshold, "DistMin", dist_min)  # Fine mesh within dist_min
-gmsh.model.mesh.field.setNumber(field_threshold, "DistMax", refinement_distance)  # Transition to coarse
+gmsh.model.mesh.field.setNumber(field_threshold, "DistMin", dist_min)
+gmsh.model.mesh.field.setNumber(field_threshold, "DistMax", refinement_distance)
 
-# Set as background mesh field
 gmsh.model.mesh.field.setAsBackgroundMesh(field_threshold)
 
-# Turn off default mesh size from geometry
 gmsh.option.setNumber("Mesh.MeshSizeExtendFromBoundary", 0)
 gmsh.option.setNumber("Mesh.MeshSizeFromPoints", 0)
 gmsh.option.setNumber("Mesh.MeshSizeFromCurvature", 0)
@@ -221,15 +189,12 @@ print(f"  Min size (at interface): {mesh_size_min} mm")
 print(f"  Max size (far field): {mesh_size_max} mm")
 print(f"  Fine region: < {dist_min} mm from interface")
 print(f"  Transition distance: {refinement_distance} mm")
-# ===================================================================
 
-# Generate mesh with second-order elements
 gmsh.option.setNumber("Mesh.ElementOrder", 2)
 gmsh.model.mesh.generate(3)
 
 print("\nMesh generated successfully")
 
-# Import into DOLFINx
 domain, cell_tags, facet_tags = gmshio.model_to_mesh(
     gmsh.model,
     MPI.COMM_WORLD,
@@ -243,13 +208,11 @@ print(f"\nMesh imported to DOLFINx:")
 print(f"  Total cells: {domain.topology.index_map(3).size_global}")
 print(f"  Total vertices: {domain.topology.index_map(0).size_global}")
 
-# === Cell 4: Verify Mesh Tags ===
 print("Cell tags verification:")
 print(f"  Meshtags dimension: {cell_tags.dim}")
 print(f"  Number of tagged cells: {len(cell_tags.values)}")
 print(f"  Unique tags: {np.unique(cell_tags.values)}")
 
-# Count cells in each region
 num_substrate = np.sum(cell_tags.values == SUBSTRATE_TAG)
 num_punch = np.sum(cell_tags.values == PUNCH_TAG)
 
@@ -258,7 +221,6 @@ print(f"  Substrate cells (tag={SUBSTRATE_TAG}): {num_substrate}")
 print(f"  Punch cells (tag={PUNCH_TAG}): {num_punch}")
 print(f"  Total: {num_substrate + num_punch}")
 
-# Verify facet tags
 print(f"\nFacet tags verification:")
 print(f"  Number of tagged facets: {len(facet_tags.values)}")
 print(f"  Unique tags: {np.unique(facet_tags.values)}")
@@ -270,7 +232,6 @@ print(f"\nFacet distribution:")
 print(f"  Bottom facets (tag={BOTTOM_TAG}): {num_bottom}")
 print(f"  Top punch facets (tag={TOP_PUNCH_TAG}): {num_top}")
 
-# Sanity checks
 assert num_substrate > 0, "ERROR: No substrate cells found!"
 assert num_punch > 0, "ERROR: No punch cells found!"
 assert num_bottom > 0, "ERROR: No bottom facets found!"
@@ -278,18 +239,13 @@ assert num_top > 0, "ERROR: No top facets found!"
 
 print("\n✓ All mesh tags verified successfully!")
 
-# === Cell 5: Material Properties Definition ===
-# Material properties, MPa units for consistency
 
-# Steel substrate
 E_steel = 200_000.0      # MPa 200 GPa
-nu_steel = 0.28          # Poisson's ratio
+nu_steel = 0.28
 
-# Diamond punch
 E_diamond = 1_200_000.0  # MPa 1200 GPa
-nu_diamond = 0.20        # Poisson's ratio
+nu_diamond = 0.20
 
-# Compute Lame parameters for verification
 lambda_steel = E_steel * nu_steel / ((1 + nu_steel) * (1 - 2*nu_steel))
 mu_steel = E_steel / (2 * (1 + nu_steel))
 
@@ -309,16 +265,11 @@ print(f"  ν = {nu_diamond}")
 print(f"  λ = {lambda_diamond:,.0f} MPa")
 print(f"  μ = {mu_diamond:,.0f} MPa")
 
-# === Cell 6: Assign Material Properties ===
-# Create DG-0 function space, one value per cell
 DG0 = fem.functionspace(domain, ("DG", 0))
 
-# Create functions for material properties
 E = fem.Function(DG0, name="Youngs_Modulus")
 nu = fem.Function(DG0, name="Poissons_Ratio")
 
-# Get cell indices for each material using meshtags
-# Use meshtags, NOT geometric locators
 cells_substrate = cell_tags.indices[cell_tags.values == SUBSTRATE_TAG]
 cells_punch = cell_tags.indices[cell_tags.values == PUNCH_TAG]
 
@@ -326,11 +277,10 @@ print(f"Extracting cells from meshtags:")
 print(f"  Substrate cells: {len(cells_substrate)}")
 print(f"  Punch cells: {len(cells_punch)}")
 
-# Only assign to local cells
+# Only assign to cells owned by this MPI rank.
 tdim = domain.topology.dim
 num_cells_local = domain.topology.index_map(tdim).size_local
 
-# Filter to local cells only
 cells_substrate_local = cells_substrate[cells_substrate < num_cells_local]
 cells_punch_local = cells_punch[cells_punch < num_cells_local]
 
@@ -338,19 +288,16 @@ print(f"\nLocal cells on this MPI rank:")
 print(f"  Substrate: {len(cells_substrate_local)}")
 print(f"  Punch: {len(cells_punch_local)}")
 
-# Assign material properties
 E.x.array[cells_substrate_local] = E_steel
 E.x.array[cells_punch_local] = E_diamond
 
 nu.x.array[cells_substrate_local] = nu_steel
 nu.x.array[cells_punch_local] = nu_diamond
 
-# Verify assignment worked
 print(f"\nMaterial property assignment verification:")
 print(f"  E range: [{E.x.array.min():,.0f}, {E.x.array.max():,.0f}] MPa")
 print(f"  ν range: [{nu.x.array.min():.3f}, {nu.x.array.max():.3f}]")
 
-# Check that both materials are present
 unique_E = np.unique(E.x.array)
 print(f"  Unique E values: {[f'{v:,.0f}' for v in unique_E]}")
 
@@ -361,8 +308,6 @@ assert np.isclose(unique_E[0], E_diamond) or np.isclose(unique_E[1], E_diamond),
 print("\n✓ Material properties assigned successfully")
 print("  Both steel and diamond are present in the domain.")
 
-# === Cell 7: Function Space and Variational Formulation ===
-# Create vector function space for displacement (P2 elements)
 V = fem.functionspace(domain, ("Lagrange", 2, (3,)))
 
 print(f"Function space:")
@@ -370,11 +315,9 @@ print(f"  Element: Lagrange P2 (quadratic)")
 print(f"  Vector dimension: 3 (u_x, u_y, u_z)")
 print(f"  Total DOFs: {V.dofmap.index_map.size_global * V.dofmap.index_map_bs}")
 
-# Define trial and test functions
 u = TrialFunction(V)
 v = TestFunction(V)
 
-# Compute spatially-varying Lame parameters from E and nu
 lmbda = E * nu / ((1.0 + nu) * (1.0 - 2.0 * nu))
 mu = E / (2.0 * (1.0 + nu))
 
@@ -382,26 +325,19 @@ print(f"\nLame parameters computed from E and ν fields")
 print(f"  λ will vary based on material")
 print(f"  μ will vary based on material")
 
-# Define strain tensor (symmetric gradient)
 def epsilon(u):
     return sym(nabla_grad(u))
 
-# Define stress tensor (isotropic linear elasticity)
 def sigma(u):
     return lmbda * tr(epsilon(u)) * Identity(3) + 2.0 * mu * epsilon(u)
 
-# Variational forms
 a = inner(sigma(u), epsilon(v)) * dx
 
-# Right hand side
 f = fem.Constant(domain, default_scalar_type((0.0, 0.0, 0.0)))
 b = dot(f, v) * dx
 
-# === Cell 8: Boundary Conditions ===
-# Locate DOFs for boundary conditions
 fdim = domain.topology.dim - 1
 
-# Bottom surface: fully fixed (u = 0)
 bottom_facets = facet_tags.indices[facet_tags.values == BOTTOM_TAG]
 bottom_dofs = fem.locate_dofs_topological(V, fdim, bottom_facets)
 
@@ -412,16 +348,12 @@ print(f"Dirichlet BC (bottom fixed):")
 print(f"  Facets: {len(bottom_facets)}")
 print(f"  DOFs constrained: {len(bottom_dofs)}")
 
-# Top of punch: applied traction (Neumann BC)
 top_facets = facet_tags.indices[facet_tags.values == TOP_PUNCH_TAG]
 
-# Define traction vector (downward pressure)
 t = fem.Constant(domain, default_scalar_type((0.0, 0.0, -P_applied)))
 
-# Create measure for boundary integrals
 ds_custom = ufl.Measure("ds", domain=domain, subdomain_data=facet_tags)
 
-# Add traction term to linear form
 b += dot(t, v) * ds_custom(TOP_PUNCH_TAG)
 
 print(f"\nNeumann BC (top loaded):")
@@ -429,15 +361,12 @@ print(f"  Facets: {len(top_facets)}")
 print(f"  Traction: (0, 0, {-P_applied}) MPa")
 print(f"  Applied to tag: {TOP_PUNCH_TAG}")
 
-# Collect all Dirichlet BCs
 bcs = [bc_bottom]
 
 print(f"\n✓ Boundary conditions defined")
 print(f"  Dirichlet BCs: {len(bcs)}")
 print(f"  Neumann BCs: 1 (traction on top)")
 
-# === Cell 9: Assemble and Solve ===
-# Create linear problem using the imported LinearProblem class
 problem = LinearProblem(
     a, b, bcs=bcs,
     petsc_options={
@@ -450,7 +379,7 @@ problem = LinearProblem(
         "pc_gamg_agg_nsmooths": 1,
         "mg_levels_ksp_type": "chebyshev",
         "mg_levels_pc_type": "jacobi",
-        "ksp_monitor": None,  # Print convergence info
+        "ksp_monitor": None,
     }
 )
 
@@ -461,12 +390,10 @@ print("  Relative tolerance: 1e-8")
 print("  Max iterations: 1000")
 print("\nSolving...\n")
 
-# Solve
 uh = problem.solve()
 
 print("\n✓ Solution computed successfully")
 
-# Quick check of solution
 u_values = uh.x.array.reshape(-1, 3)
 u_mag = np.linalg.norm(u_values, axis=1)
 
@@ -476,18 +403,13 @@ print(f"  Max u_x: {np.abs(u_values[:, 0]).max():.6e} mm")
 print(f"  Max u_y: {np.abs(u_values[:, 1]).max():.6e} mm")
 print(f"  Max u_z: {np.abs(u_values[:, 2]).max():.6e} mm")
 
-# Sanity check: displacement should be non-zero
 assert u_mag.max() > 1e-10, "ERROR: Zero displacement! Solution failed."
 print("\n✓ Displacement is non-zero (solution is physical)")
 
-# === Cell 10: Compute Von Mises Stress ===
-# Create DG-0 space for stress (discontinuous at interfaces)
 W = fem.functionspace(domain, ("DG", 0))
 
-# Compute stress tensor
 sigma_expr = sigma(uh)
 
-# Extract stress components
 s11 = sigma_expr[0, 0]
 s22 = sigma_expr[1, 1]
 s33 = sigma_expr[2, 2]
@@ -495,14 +417,11 @@ s12 = sigma_expr[0, 1]
 s23 = sigma_expr[1, 2]
 s13 = sigma_expr[0, 2]
 
-# Von Mises stress formula
-# σ_vm = sqrt(0.5*[(σ11-σ22)² + (σ22-σ33)² + (σ33-σ11)²] + 3*(σ12² + σ23² + σ13²))
 von_mises_expr = sqrt(
     0.5 * ((s11 - s22)**2 + (s22 - s33)**2 + (s33 - s11)**2) +
     3.0 * (s12**2 + s23**2 + s13**2)
 )
 
-# Project to DG-0 space
 von_mises = fem.Function(W, name="von_Mises_stress")
 von_mises_expression = fem.Expression(von_mises_expr, W.element.interpolation_points())
 von_mises.interpolate(von_mises_expression)
@@ -512,7 +431,6 @@ print(f"  Min: {von_mises.x.array.min():.2f} MPa")
 print(f"  Max: {von_mises.x.array.max():.2f} MPa")
 print(f"  Mean: {von_mises.x.array.mean():.2f} MPa")
 
-# Check stress in each material
 stress_substrate = von_mises.x.array[cells_substrate_local]
 stress_punch = von_mises.x.array[cells_punch_local]
 
@@ -524,12 +442,9 @@ print(f"  Diamond punch:")
 print(f"    Max: {stress_punch.max():.2f} MPa")
 print(f"    Mean: {stress_punch.mean():.2f} MPa")
 
-# Sanity check: stress should be non-zero
 assert von_mises.x.array.max() > 1.0, "ERROR: Near-zero stress! Check material properties."
 print("\n✓ Stress field is physical")
 
-# === Cell 11: Force Balance Validation ===
-# Applied force (on top of punch)
 A_punch = np.pi * R_punch**2
 F_applied = P_applied * A_punch
 
@@ -538,17 +453,14 @@ print(f"  Pressure: {P_applied} MPa")
 print(f"  Area: {A_punch:.6f} mm²")
 print(f"  Force: {F_applied:.6f} N")
 
-# Compute reaction force at bottom
 n = ufl.FacetNormal(domain)
 T = dot(sigma(uh), n)
 
-# Integrate traction over bottom surface (tag = BOTTOM_TAG)
 F_reaction = fem.assemble_scalar(fem.form(T[2] * ds_custom(BOTTOM_TAG)))
 
 print(f"\nReaction force (at bottom):")
 print(f"  F_z: {F_reaction:.6f} N")
 
-# Force balance
 error = abs(F_applied - abs(F_reaction)) / F_applied * 100
 
 print(f"\nForce balance:")
@@ -562,13 +474,10 @@ else:
     print(f"\n⚠ Force balance error is high ({error:.2f}%)")
     print("  This may indicate mesh refinement needed or BC issues")
 
-# === Cell 12: Export Results for ParaView Visualization ===
-# Create unique timestamped output directory
 os.makedirs(output_dir, exist_ok=True)
 print(f"Output directory: {output_dir}/")
 print("="*70)
 
-# Export displacement field (vector field on vertices)
 print("\n1. Exporting displacement field...")
 displacement_file = os.path.join(output_dir, "displacement.pvd")
 with io.VTKFile(domain.comm, displacement_file, "w") as vtk:
@@ -578,7 +487,6 @@ print(f"   ✓ Saved: {displacement_file}")
 print(f"     Type: Vector field (3D)")
 print(f"     Data: Point data (on vertices)")
 
-# Export von Mises stress (scalar field on cells)
 print("\n2. Exporting von Mises stress...")
 stress_file = os.path.join(output_dir, "von_mises_stress.pvd")
 with io.VTKFile(domain.comm, stress_file, "w") as vtk:
@@ -588,7 +496,6 @@ print(f"   ✓ Saved: {stress_file}")
 print(f"     Type: Scalar field (MPa)")
 print(f"     Data: Cell data (piecewise constant)")
 
-# Export material IDs (for filtering by material in ParaView)
 print("\n3. Exporting material IDs...")
 material_field = fem.Function(DG0, name="Material_ID")
 material_field.x.array[:] = cell_tags.values
@@ -600,7 +507,6 @@ print(f"     Type: Scalar field (integer tags)")
 print(f"     Values: 1=Steel, 2=Diamond")
 print(f"     Data: Cell data")
 
-# Export Young's modulus field (to verify material assignment)
 print("\n4. Exporting Young's modulus field...")
 E_file = os.path.join(output_dir, "youngs_modulus.pvd")
 with io.VTKFile(domain.comm, E_file, "w") as vtk:
@@ -615,7 +521,6 @@ print("\n" + "="*70)
 print(f"✓ All FEM files exported to: {os.path.abspath(output_dir)}/")
 print("="*70)
 
-# === Cell 13: Simulation Summary ===
 print("="*70)
 print("SIMULATION SUMMARY - REFINED MESH")
 print("="*70)
@@ -665,28 +570,18 @@ print("\n" + "="*70)
 print("STATUS: ✓ REFINED MESH SIMULATION COMPLETE")
 print("="*70)
 
-# === Cell 14: Extract FEM Data for Sneddon Comparison ===
-# Extract FEM data for Sneddon comparison using MESH NODES (not point evaluation)
 print("Extracting FEM data for Sneddon comparison...")
 print("="*70)
 
-# ============================================================================
-# Compute indentation depth candidates
-# ============================================================================
-# NOTE:
-# Sneddon assumes a rigid punch, the relevant depth is the
-# substrate surface displacement under the punch.
+# Sneddon assumes a rigid punch, so the depth is the substrate surface displacement under it.
 
 u_values = uh.x.array.reshape(-1, 3)
-u_z_values = u_values[:, 2]  # z-component
+u_z_values = u_values[:, 2]
 
 D_global = float(np.abs(u_z_values.min()))
 print("\nIndentation depth candidates:")
 print(f"  D_global = {D_global:.6e} mm (abs(min u_z) over ALL DOFs; includes punch compression)")
 
-# ============================================================================
-# Project σ_zz to P1 nodal space
-# ============================================================================
 print(f"\nProjecting σ_zz to P1 nodal space...")
 
 V_scalar = fem.functionspace(domain, ("Lagrange", 1))
@@ -705,15 +600,11 @@ sigma_zz_nodal = proj_problem.solve()
 
 print("  ✓ Projected σ_zz to nodal values (P1 space)")
 
-# ============================================================================
-# Extract interface nodes from P1 space
-# ============================================================================
 print(f"\nExtracting interface nodes from P1 function space...")
 
 V_scalar_coords = V_scalar.tabulate_dof_coordinates()
 print(f"  Total P1 DOFs (local): {V_scalar_coords.shape[0]}")
 
-# Tighten to get thinner slice of the interface
 z_tolerance = 0.03  # mm
 z_coords_p1 = V_scalar_coords[:, 2]
 mask_interface_p1 = np.abs(z_coords_p1 - H_substrate) < z_tolerance
@@ -723,12 +614,8 @@ print(f"  Nodes near interface (z = {H_substrate} ± {z_tolerance} mm): {nodes_i
 
 r_nodes = np.sqrt(nodes_interface[:, 0]**2 + nodes_interface[:, 1]**2)
 
-# ============================================================================
-# Extract displacement and stress values at interface nodes
-# ============================================================================
 print(f"\nExtracting field values at interface nodes...")
 
-# Project displacement from P2 vector space to P1 vector space for nodal extraction
 V_p1_vector = fem.functionspace(domain, ("Lagrange", 1, (3,)))
 
 u_trial_vec = ufl.TrialFunction(V_p1_vector)
@@ -750,9 +637,6 @@ sigma_zz_interface = sigma_zz_nodal.x.array[mask_interface_p1]
 
 print(f"  Extracted displacement and stress at {len(r_nodes)} interface nodes")
 
-# ============================================================================
-# Compute interface-based indentation depth (used for Sneddon)
-# ============================================================================
 print("\nComputing interface-based indentation depth for Sneddon...")
 
 # Exclude a small ring near r=a where fields can be noisy/singular
@@ -789,9 +673,6 @@ print(f"  D_interface (mean)   = {D_interface_mean:.6e} mm")
 print(f"  D_interface range    = [{D_interface_min:.6e}, {D_interface_max:.6e}] mm")
 print(f"  D_interface std      = {D_interface_std:.6e} mm")
 
-# ============================================================================
-# Sort by radial distance for plotting
-# ============================================================================
 sort_idx = np.argsort(r_nodes)
 r_profile_fem = r_nodes[sort_idx]
 u_z_fem = u_z_interface_ref[sort_idx]
@@ -808,10 +689,6 @@ n_outside = np.sum(r_profile_fem > R_punch)
 print(f"  Points under punch (r < {R_punch}): {n_under}")
 print(f"  Points outside punch (r > {R_punch}): {n_outside}")
 
-# ============================================================================
-# Radial grid for analytical solution (denser near punch)
-# ============================================================================
-# Use a two-part grid: dense near the punch, plus a coarser tail to r_max_fem
 n_near = 400
 n_far = 200
 r_max_fem = float(r_profile_fem.max())
@@ -832,16 +709,12 @@ print(f"  D used for Sneddon (interface median): {D_fem:.6e} mm")
 print(f"  D_global (for reference): {D_global:.6e} mm")
 print(f"  Using {len(r_profile_fem)} P1 nodes from interface")
 
-# === Cell 15: Sneddon Analytical Solution Functions ===
-# Sneddon analytical solution functions
-# Using substrate properties only (steel)
+# Analytical solution uses the substrate (steel) properties only.
 
-# Material parameters (substrate only)
-E_analytical = E_steel      # 200,000 MPa
-eta_analytical = nu_steel   # 0.28
-a_punch = R_punch          # 0.1 mm
+E_analytical = E_steel
+eta_analytical = nu_steel
+a_punch = R_punch
 
-# Compute shear modulus
 mu_analytical = E_analytical / (2.0 * (1.0 + eta_analytical))
 
 print("Sneddon Analytical Solution Parameters:")
@@ -850,18 +723,11 @@ print(f"  η = {eta_analytical}")
 print(f"  μ = {mu_analytical:,.0f} MPa")
 print(f"  a = {a_punch} mm (punch radius)")
 
-# Extract D from the FEM simulation next
 
 def sneddon_stress_under_punch(r, D, a, mu, eta):
-    """
-    Sneddon stress σ_zz under the punch (0 <= r < a)
-
-    σ_zz(r, z=0) = -[(2*μ*D)/(π(1-η))] * (a² - r²)^(-1/2)
-    """
-    # Avoid singularity at r = a
+    """Sneddon σ_zz(r, 0) = -[2μD/(π(1-η))] (a² - r²)^(-1/2) for r < a."""
     r_safe = np.minimum(r, a - 1e-10)
 
-    # Compute stress
     factor = -(2.0 * mu * D) / (np.pi * (1.0 - eta))
     stress = factor / np.sqrt(a**2 - r_safe**2)
 
@@ -869,43 +735,31 @@ def sneddon_stress_under_punch(r, D, a, mu, eta):
 
 
 def sneddon_displacement_outside_punch(r, D, a):
-    """
-    Sneddon displacement outside punch (r > a)
-
-    u_z(r, 0) = [(2*D)/π] * arcsin(a/r)
-    """
-    # Ensure r > a to avoid domain error
+    """Sneddon u_z(r, 0) = -(2D/π) arcsin(a/r) for r > a (negative is downward)."""
     r_safe = np.maximum(r, a + 1e-10)
 
-    # Compute displacement
     u_z = (2.0 * D / np.pi) * np.arcsin(a / r_safe)
 
-    # Make negative (downward)
     return -u_z
 
 
 print("\n✓ Sneddon analytical functions defined")
 
-# === Cell 16+17: Sneddon Comparison Plots and Save Report ===
-# Compute Sneddon analytical solutions using extracted D_fem
 print("Computing Sneddon analytical solutions...")
 print("="*70)
 
-# Use the analytical grid defined earlier
 r_under_punch = r_analytical[r_analytical < R_punch]
 r_outside_punch = r_analytical[r_analytical > R_punch]
 
-# Stress under punch (0 <= r < a)
 sigma_zz_sneddon_under = sneddon_stress_under_punch(
     r_under_punch, D_fem, a_punch, mu_analytical, eta_analytical
 )
 
-# Displacement outside punch (r > a)
 u_z_sneddon_outside = sneddon_displacement_outside_punch(
     r_outside_punch, D_fem, a_punch
 )
 
-# Force-displacement (Eq. 6.1)
+# Force-displacement, Sneddon Eq. 6.1
 F_sneddon = (4.0 * mu_analytical * a_punch * D_fem) / (1.0 - eta_analytical)
 
 print(f"\n✓ Sneddon solutions computed")
@@ -913,9 +767,6 @@ print(f"  Stress points (under punch): {len(sigma_zz_sneddon_under)}")
 print(f"  Displacement points (outside punch): {len(u_z_sneddon_outside)}")
 print(f"  Sneddon predicted force (Eq 6.1): {F_sneddon:.6f} N")
 
-# ============================================================================
-# FOUR SEPARATE COMPARISON PLOTS
-# ============================================================================
 
 def _save_fig(fig, filename):
     fig.tight_layout()
@@ -1002,7 +853,6 @@ def _plot_force_displacement(ax):
             bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.5))
 
 
-# Save 4 separate figures
 stress_plot_file = os.path.join(output_dir, "sneddon_stress_under_punch.pdf")
 disp_outside_plot_file = os.path.join(output_dir, "sneddon_displacement_outside_punch.pdf")
 disp_full_plot_file = os.path.join(output_dir, "sneddon_displacement_full.pdf")
@@ -1026,16 +876,12 @@ _save_fig(fig, force_plot_file)
 
 print("\n✓ Sneddon comparison plots generated")
 
-# Save comprehensive summary report
 print("Saving summary report...")
 print("="*70)
 
-# Sneddon force prediction (Eq. 6.1)
+# Sneddon Eq. 6.1
 F_sneddon = (4.0 * mu_analytical * a_punch * D_fem) / (1.0 - eta_analytical)
 
-# ============================================================================
-# Save simulation parameters as JSON
-# ============================================================================
 params_dict = {
     "timestamp": timestamp,
     "geometry": {
@@ -1110,9 +956,6 @@ with open(params_file, 'w') as f:
 
 print(f"✓ Parameters saved: {params_file}")
 
-# ============================================================================
-# Save comparison data as CSV
-# ============================================================================
 comparison_data = np.column_stack([
     r_profile_fem,
     u_z_fem,
@@ -1130,9 +973,6 @@ np.savetxt(
 
 print(f"✓ FEM profile data saved: {comparison_file}")
 
-# ============================================================================
-# Save interface profile arrays for comparison script
-# ============================================================================
 np.savez(
     os.path.join(output_dir, "interface_profile.npz"),
     r_profile=r_profile_fem,

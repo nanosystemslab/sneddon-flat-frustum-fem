@@ -1,8 +1,6 @@
 """
-Rounded edge and tilt on the rigid-punch contact FEM, on small coarse meshes.
-Expected values come from exact geometry and the analytical solutions (rounded
-edge by the MDR; tilted flat punch in full contact), not from the FEM itself.
-Coarse meshes need large features, so the rounding here is 1 um.
+Rounded edge and tilt on the rigid-punch contact FEM, on small coarse meshes, against
+exact geometry and the analytical solutions (MDR rounded edge; tilted flat punch).
 """
 
 import json
@@ -43,8 +41,6 @@ def half():
     return fc.build_mesh(L_factor=L_FACTOR, h_min=H_MIN, growth=GROWTH, comm=MPI.COMM_WORLD, sector_deg=180.0)
 
 
-# ---- punch surface (NumPy) ------------------------------------------------
-
 def test_surface_defaults_to_the_sharp_punch():
     x = np.array([0.0, 5.0, B + 1.0])
     y = np.array([0.0, 2.0, 0.0])
@@ -62,8 +58,7 @@ def test_rounded_surface_is_the_analytical_profile(punch, alpha):
 
 @pytest.mark.parametrize("rounding", [0.0, RHO])
 def test_tilted_surface_is_the_rigid_rotation_of_the_punch(rounding):
-    # Points on the punch in its own frame, rotated about the face centre: the
-    # surface function must return their height, with the leading edge at x > 0 lowest
+    # Leading edge (x > 0) lowest
     theta, depth = np.radians(3.0), 0.8
     rp = np.linspace(0.0, B + 2.0, 40)
     for phi in (0.0, 1.0, np.pi):
@@ -86,8 +81,6 @@ def test_the_iterations_a_form_can_afford_are_enough_in_the_contact_zone(punch):
     short, _ = fc.imperfect_surface(punch, x, y, 0.8, rounding=rounding, tilt=theta, iterations=4)
     assert np.max(np.abs(short - exact)) < 2e-4          # um
 
-
-# ---- half mesh ------------------------------------------------------------
 
 def test_half_mesh_has_one_symmetry_plane_and_half_the_face(half):
     domain, _, facet_tags = half
@@ -121,16 +114,13 @@ def test_half_mesh_gives_the_quarter_mesh_load():
     assert fh == pytest.approx(fq, rel=5e-3)
 
 
-# ---- rounded edge ---------------------------------------------------------
-
 @pytest.mark.parametrize("punch,alpha", [("fp", 0.0), ("fec", ALPHA)])
 def test_rounded_load_change_matches_the_analytical_one(quarter, punch, alpha):
     D = 0.8
     sharp = fc.solve_depth(_model(quarter, "fp"), D)["F"]
     res = fc.solve_depth(_model(quarter, punch, rounding=RHO), D)
     ref = an.rounded_solution_at_depth(D, B, alpha, RHO, E_STAR)
-    # The domain's compliance is in series with the contact's, so this small domain's stiffening,
-    # F_sharp / F_handbook = 1.09 at L = 10 b, scales the change (-7.65 % at -7.05 % analytical)
+    # The small domain's stiffening (1.09 at L = 10 b) scales the change: -7.65 % vs -7.05 % analytical
     stiffening = sharp / an.fp_force(D, B, E_STAR)
     assert res["F"] / sharp - 1.0 == pytest.approx(stiffening * ref["F_ratio_minus_1"], abs=0.003)
     assert res["F_bottom"] == pytest.approx(res["F"], rel=1e-7)
@@ -141,8 +131,6 @@ def test_rounded_contact_radius_matches_the_analytical_one(quarter):
     res = fc.solve_depth(_model(quarter, "fp", rounding=RHO), D)
     assert res["contact_radius"] == pytest.approx(an.rounded_radius_from_depth(D, B, 0.0, RHO), abs=0.1)
 
-
-# ---- tilt -----------------------------------------------------------------
 
 @pytest.fixture(scope="module")
 def fp_flat(half):
@@ -166,7 +154,7 @@ def test_tilt_moment_matches_the_analytical_one(fp_tilted):
 
 
 def test_full_contact_covers_the_foreshortened_face(fp_flat, fp_tilted):
-    # Against the aligned punch on this mesh: both miss the same part of the rim's cells, -0.73 % here, halving with h
+    # Same mesh as the aligned punch, so the rim discretization error cancels
     tilted = fc.solve_depth(fp_tilted, 0.8425)["contact_area"]
     flat = fc.solve_depth(fp_flat, 0.8425)["contact_area"]
     assert tilted == pytest.approx(flat * np.cos(THETA), rel=1e-3)
@@ -174,12 +162,12 @@ def test_full_contact_covers_the_foreshortened_face(fp_flat, fp_tilted):
 
 def test_untilted_half_model_has_no_moment(fp_flat):
     res = fc.solve_depth(fp_flat, 0.8425)
-    # The unstructured half mesh is not symmetric: -1.1e-3 here, -2.0e-4 at half the element size
+    # The unstructured half mesh is not symmetric
     assert abs(res["M"]) < 2e-3 * an.tilted_fp_moment(THETA, B, E_STAR)
 
 
 def test_trailing_side_lifts_off_below_the_liftoff_depth(half):
-    # A fresh model, since depths after this one would start from its lifted state
+    # Fresh model: later depths would start from its lifted state
     D = 0.5 * an.tilted_fp_liftoff_depth(THETA, B)
     model = _model(half, "fp", sector_deg=180.0, tilt=THETA)
     res = fc.solve_depth(model, D)
@@ -231,12 +219,10 @@ def test_wedge_pressure_splits_into_the_flat_punch_and_the_tilt_term(fp_flat, fp
     trail, _ = fc.wedge_pressure(fp_tilted, nodes, np.pi, np.radians(20.0))
     flat, _ = fc.wedge_pressure(fp_flat, nodes, 0.0, np.radians(20.0))
     ref = an.tilted_fp_pressure(6.0, 0.0, 0.8425, THETA, B, E_STAR), an.tilted_fp_pressure(6.0, np.pi, 0.8425, THETA, B, E_STAR)
-    # The mean is the aligned punch's on this mesh; the difference is the tilt term, which the small domain barely touches
+    # The mean is the aligned punch's; the difference is the tilt term
     assert 0.5 * (lead[3] + trail[3]) == pytest.approx(flat[3], rel=0.01)
     assert 0.5 * (lead[3] - trail[3]) == pytest.approx(0.5 * (ref[0] - ref[1]), rel=0.05)
 
-
-# ---- driver ---------------------------------------------------------------
 
 def test_driver_writes_loads_against_the_references(tmp_path):
     out = tmp_path / "run"
@@ -246,8 +232,7 @@ def test_driver_writes_loads_against_the_references(tmp_path):
     with open(out / "simulation_parameters.json") as f:
         summary = json.load(f)
     assert summary["imperfection"] == {"rounding_um": 1.0, "tilt_deg": 1.0}
-    # Runs before version 2 refined only the coarse interval past the last point in contact
-    # and could miss a flank strip; the figures read the version to leave those rings out
+    # The figures read the edge-search version to leave out version-1 rings
     assert summary["edge_search"] == fc.EDGE_SEARCH_VERSION >= 2
     assert summary["geometry"]["sector_deg"] == 180.0
     assert [r["D_um"] for r in summary["results"]["fp"]] == [0.4, 0.8]
@@ -262,7 +247,7 @@ def test_driver_writes_loads_against_the_references(tmp_path):
 
 
 def test_driver_passes_its_newton_limit_to_the_solver(tmp_path):
-    # Partial contact on a tilted punch takes about 50 steps from zero, so the driver must not stop there
+    # Partial contact on a tilted punch takes ~50 steps from zero
     assert ic.parse_args([]).max_newton >= 200
     with pytest.raises(RuntimeError, match="did not converge in 1 iterations"):
         ic.main(["--L-factor", "10", "--hmin-nm", "100", "--growth", "0.6", "--tilt-deg", "1", "--depths-nm", "400",
@@ -270,7 +255,7 @@ def test_driver_passes_its_newton_limit_to_the_solver(tmp_path):
 
 
 def test_mesh_only_records_the_run_mesh_and_solves_nothing(tmp_path):
-    # Sizing a run before submitting it: the same mesh the solve would use, and no solve
+    # --mesh-only: the solve's mesh, no solve
     args = ["--L-factor", "10", "--hmin-nm", "100", "--growth", "0.6", "--rounding-nm", "1000", "--band-nm", "24"]
     domain, _, _ = fc.build_mesh(10.0, 0.1, 0.6, MPI.COMM_WORLD, h_max_factor=0.2, band=0.024, band_inner=1.0,
                                  sector_deg=fc.SECTOR_DEG)

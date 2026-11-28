@@ -1,4 +1,3 @@
-# Penalty stiffness kappa = kappa0 E / h at L = 100 b, h_min = 8 nm, growth 0.3.
-# kappa0 = 1e3 is mesh_h8_g0.3 in manifest_mesh.txt.
+# Penalty stiffness kappa = kappa0 E / h at h_min = 8 nm; kappa0 = 1e3 is mesh_h8_g0.3 in manifest_mesh.txt.
 pen_k1e2_h8 --L-factor 100 --hmin-nm 8 --growth 0.3 --kappa0 1e2 --solver gamg --export-depth-nm 0
 pen_k1e4_h8 --L-factor 100 --hmin-nm 8 --growth 0.3 --kappa0 1e4 --solver gamg --export-depth-nm 0

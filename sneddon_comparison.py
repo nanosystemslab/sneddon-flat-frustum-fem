@@ -1,15 +1,6 @@
 """
-Sneddon analytical comparison: Flat punch vs Frustum (flat-ended cone, FEC).
-
-Standalone script — no FEM results needed.
-Both solutions evaluated at the SAME total force F.
-Both punches have the SAME flat contact radius (a_flat = b_fec = 0.1 mm).
-
-At low loads the FEC cone doesn't engage, so a_fec ≈ b and both should
-give identical results (validation test).
-
-Flat punch:  Sneddon 1965 eqs 6.1-6.3
-Frustum:     Sneddon 1965 general framework (flat-tipped cone)
+Sneddon (1965) flat punch vs frustum at the same force and flat radius; plots
+profiles, contact stress and surface displacement. No FEM results needed.
 """
 import numpy as np
 import sys
@@ -21,10 +12,9 @@ from scipy.special import ellipk, ellipkinc
 from scipy.optimize import brentq
 import os
 
-# Optional: personal figure-styling module. Falls back to matplotlib
-# defaults if `figure_style` is not importable (set FIGURE_STYLE_DIR to its parent folder).
+# Optional figure_style module (FIGURE_STYLE_DIR = its parent folder); else matplotlib defaults
 try:
-    if os.environ.get("FIGURE_STYLE_DIR"):          # the folder that holds figure_style/
+    if os.environ.get("FIGURE_STYLE_DIR"):
         sys.path.append(os.environ["FIGURE_STYLE_DIR"])
     from figure_style.style import apply_style, save_figure  # noqa: E402
 except ImportError:
@@ -42,23 +32,16 @@ plt.rcParams["text.latex.preamble"] = (
     r"\boldmath"
 )
 
-# ============================================================================
-# Parameters
-# ============================================================================
-# Material (steel substrate — Sneddon assumes rigid indenter, elastic half-space)
 E = 200_000.0       # MPa
 nu = 0.28
 mu = E / (2.0 * (1.0 + nu))
 
-# Geometry — BOTH punches have the same flat radius
 R_flat = 0.1        # mm  flat punch radius = frustum flat tip radius
 b_fec = R_flat      # mm  frustum flat tip radius (same!)
 
-# Frustum cone angle
 half_angle_from_axis_deg = 59.7
 alpha_surface = np.radians(90.0 - half_angle_from_axis_deg)  # from surface
 
-# Target force
 F_target = 100.0    # N  low load to validate FEC ≈ flat punch
 
 output_dir = "results_comparison"
@@ -74,9 +57,7 @@ print(f"  Cone angle from surface: {np.degrees(alpha_surface):.1f} deg")
 print(f"  tan(alpha) = {np.tan(alpha_surface):.4f}")
 print(f"  Target force F = {F_target} N")
 
-# ============================================================================
-# Flat punch Sneddon (eqs 6.1-6.3)
-# ============================================================================
+# Flat punch, Sneddon eqs 6.1-6.3
 
 def flat_depth_from_load(F, a, mu, nu):
     """D = F*(1-nu) / (4*mu*a)"""
@@ -100,9 +81,7 @@ def flat_displacement(r, D, a):
     return -(2.0 * D / np.pi) * np.arcsin(a / r_safe)
 
 
-# ============================================================================
-# Frustum / FEC Sneddon (flat-tipped cone)
-# ============================================================================
+# Frustum (flat-tipped cone)
 
 def fec_depth(a, b, alpha):
     """D = a * tan(alpha) * arccos(b/a)"""
@@ -200,11 +179,6 @@ def fec_displacement_outside(rho, a, b, alpha, D):
     return u_z
 
 
-# ============================================================================
-# Compute both solutions at F = F_target
-# ============================================================================
-
-# --- Flat punch at F_target (a = R_flat) ---
 D_flat = flat_depth_from_load(F_target, R_flat, mu, nu)
 F_flat_check = flat_load(D_flat, R_flat, mu, nu)
 
@@ -212,7 +186,6 @@ print(f"\nFlat punch (a = {R_flat} mm):")
 print(f"  D = {D_flat:.6f} mm")
 print(f"  F = {F_flat_check:.2f} N (check)")
 
-# --- FEC at F_target (b = R_flat, solve for a) ---
 a_fec = fec_contact_radius_from_load(F_target, b_fec, alpha_surface, mu, nu)
 D_fec = fec_depth(a_fec, b_fec, alpha_surface)
 F_fec_check = fec_load(a_fec, b_fec, alpha_surface, mu, nu)
@@ -233,27 +206,21 @@ print(f"  a_flat = {R_flat:.4f} mm")
 print(f"  a_fec  = {a_fec:.6f} mm")
 print(f"  a_fec - b = {(a_fec - b_fec):.2e} mm (cone engagement beyond flat tip)")
 
-# ============================================================================
-# Plot 1: FEC indenter profile (shape check)
-# ============================================================================
 print("\nPlotting FEC indenter profile...")
 
 fig, axes = plt.subplots(1, 2, figsize=(14, 5))
 
-# Left: physical indenter shape
 ax = axes[0]
 r_profile = np.linspace(0, 0.4, 500)
 z_flat = np.zeros_like(r_profile)
 z_fec = np.zeros_like(r_profile)
 
 for i, r in enumerate(r_profile):
-    # Flat punch: flat face at z=0 for r < R_flat, then punch wall goes up
     if r <= R_flat:
         z_flat[i] = 0.0
     else:
-        z_flat[i] = np.nan  # no contact outside
+        z_flat[i] = np.nan
 
-    # FEC: flat at z=0 for r < b, then cone rises at angle alpha
     if r <= b_fec:
         z_fec[i] = 0.0
     else:
@@ -263,7 +230,6 @@ ax.plot(r_profile, z_fec, '-', linewidth=2.5, color='C0', label='FEC profile')
 ax.plot(r_profile[r_profile <= R_flat], z_flat[r_profile <= R_flat], '--',
         linewidth=2, color='C1', label='Flat punch profile')
 
-# Mark key dimensions
 ax.axvline(b_fec, color='C3', linestyle='-.', alpha=0.6,
            label=f'b = {b_fec} mm (flat tip edge)')
 ax.axvline(R_flat, color='C1', linestyle=':', alpha=0.4,
@@ -272,7 +238,6 @@ if a_fec > b_fec * 1.001:
     ax.axvline(a_fec, color='C0', linestyle=':', alpha=0.4,
                label=f'a_fec = {a_fec:.4f} mm')
 
-# Show the deformed surface level
 ax.axhline(-D_flat, color='C1', linestyle='--', alpha=0.3, linewidth=1)
 ax.axhline(-D_fec, color='C0', linestyle='-', alpha=0.3, linewidth=1)
 
@@ -285,7 +250,6 @@ ax.set_xlim(0, 0.35)
 ax.set_ylim(-0.02, 0.15)
 ax.set_aspect('equal')
 
-# Right: zoomed near contact edge to show cone engagement
 ax = axes[1]
 
 r_zoom = np.linspace(0.08, 0.18, 500)
@@ -303,7 +267,6 @@ ax.axvline(b_fec, color='C3', linestyle='-.', alpha=0.6,
 if a_fec > b_fec * 1.001:
     ax.axvline(a_fec, color='C0', linestyle=':', alpha=0.6,
                label=f'a_fec = {a_fec:.4f} mm')
-    # Shade the cone engagement region
     r_cone = np.linspace(b_fec, a_fec, 100)
     z_cone = (r_cone - b_fec) * np.tan(alpha_surface)
     ax.fill_between(r_cone, 0, z_cone, alpha=0.15, color='C0',
@@ -330,18 +293,13 @@ fig.savefig(os.path.join(output_dir, "sneddon_fec_profile.pdf"), dpi=300, bbox_i
 plt.close(fig)
 print(f"  Saved: {output_dir}/sneddon_fec_profile.pdf")
 
-# ============================================================================
-# Plot 2: Stress comparison
-# ============================================================================
 print("Computing stress profiles...")
 
 a_max = max(R_flat, a_fec)
 
-# Flat punch stress
 r_stress_flat = np.linspace(0, R_flat * 0.99, 100)
 sigma_flat = flat_stress(r_stress_flat, D_flat, R_flat, mu, nu)
 
-# FEC stress
 r_stress_fec = np.linspace(0, a_fec * 0.99, 100)
 sigma_fec = fec_stress_zz(r_stress_fec, a_fec, b_fec, alpha_surface, mu, nu)
 
@@ -374,9 +332,6 @@ fig.savefig(os.path.join(output_dir, "sneddon_same_force_stress.pdf"), dpi=300, 
 plt.close(fig)
 print(f"  Saved: {output_dir}/sneddon_same_force_stress.pdf")
 
-# ============================================================================
-# Plot 3: Displacement comparison
-# ============================================================================
 print("Computing displacement profiles...")
 
 r_disp = np.linspace(a_max * 1.01, 5.0 * a_max, 80)
@@ -386,13 +341,11 @@ u_fec_outside = fec_displacement_outside(r_disp, a_fec, b_fec,
 
 fig, ax = plt.subplots(figsize=(8, 6))
 
-# FEC
 r_under_fec = np.linspace(0, a_fec, 50)
 ax.plot(r_under_fec, np.full_like(r_under_fec, -D_fec), '-',
         linewidth=2.5, color='C0', label=f'FEC (a={a_fec:.4f})')
 ax.plot(r_disp, u_fec_outside, '-', linewidth=2.5, color='C0')
 
-# Flat punch
 r_under_flat = np.linspace(0, R_flat, 30)
 ax.plot(r_under_flat, np.full_like(r_under_flat, -D_flat), '--',
         linewidth=2, color='C1')
@@ -419,9 +372,6 @@ fig.savefig(os.path.join(output_dir, "sneddon_same_force_displacement.pdf"), dpi
 plt.close(fig)
 print(f"  Saved: {output_dir}/sneddon_same_force_displacement.pdf")
 
-# ============================================================================
-# Summary
-# ============================================================================
 print("\n" + "=" * 70)
 print("SUMMARY — Same Force Comparison")
 print("=" * 70)

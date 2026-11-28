@@ -1,13 +1,7 @@
 """
-Element aspect ratios (longest over shortest edge) of the frustum_contact.py
-meshes of the mesh-refinement and flank-band series, around the punch
-(rho < 3 b and depth < 3 b, where the limit is 3:1) and farther away (10:1).
+Element aspect ratios of the frustum_contact.py refinement and flank-band meshes, near the punch (limit 3:1) and far away (10:1).
 
-Each mesh is rebuilt with frustum_contact.build_mesh (L = 100 b, growth 0.3,
-as on Koa); the 1 nm meshes take about 8 min each. Writes one row per mesh
-and region to <out-dir>/mesh_quality.csv.
-
-Run from the repo root:
+Writes <out-dir>/mesh_quality.csv. Usage (from the repo root):
     python scripts/mesh_quality.py [--out-dir figures_contact] [--only band12_h4,mesh_h4]
 """
 import argparse

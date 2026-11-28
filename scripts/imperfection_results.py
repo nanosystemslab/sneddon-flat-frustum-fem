@@ -1,15 +1,8 @@
 """
-Collect the rounded-edge and tilted-punch runs in results_imperfect/ next to the
-analytical values, in figures_contact/imperfection_fem.txt. Run from the repo root:
+Rounded-edge and tilted-punch runs in results_imperfect/ against the analytical values; writes
+figures_contact/imperfection_fem.txt. Pairs of runs on different meshes are marked "*".
 
-    python scripts/imperfection_results.py
-
-Rounding is read against the sharp flat punch built into the same run, so the domain error
-(about +0.9 % at L = 100 b) cancels. Tilt is read against the aligned half model with the
-same arguments, and, through h, against the depth an instrument reads from first contact.
-Gmsh can build a slightly different mesh from the same arguments on different nodes, so
-pairs of separate runs are checked with same_mesh(); a pair on different meshes is marked
-"*" (its ratios then carry a mesh-to-mesh offset of order 1e-5).
+Usage (from the repo root): python scripts/imperfection_results.py
 """
 import json
 import re
@@ -88,7 +81,7 @@ def tilt_section():
         base = load(f"tilt_0deg_h{-h_neg}{suffix}")
         if s is None:
             continue
-        # No aligned run on this mesh (the G = 0.15 grading): the area, moment and edges still print, the loads do not
+        # No aligned run on this mesh: loads are not printed
         mark = " " if base is not None and same_mesh(s, base) else "*"
         theta = np.radians(deg)
         unit = B * np.tan(theta)
@@ -131,14 +124,10 @@ def stiffness(rows):
 
 
 def composite_additivity(composite, rounding, tilt, aligned):
-    """Whether rounding and tilt add, at equal centre depth. Each run is a loaded
-    simulation_parameters.json: the combined punch (with its sharp aligned FP as fp_sharp),
-    the rounded aligned punch (with fp_sharp), the sharp tilted punch, and the sharp aligned
-    half model of the tilt runs. Returns, per punch and depth present in all four, the
-    combined change F/(k D) - 1, the rounding's F/F_sharp - 1, the tilt's F/(k_0 D) - 1, the
-    cone's own change (the aligned sharp FEC against the aligned FP, zero for the FP), and the
-    combined change minus the sum, (1 + rounding)(1 + tilt)/(1 + cone) - 1: the rounding and
-    the tilt of the frustum both carry the cone, which the sum counts once."""
+    """Whether rounding and tilt add at equal centre depth.
+
+    Takes the loaded combined, rounded, tilted and aligned runs; returns per punch and depth the combined change,
+    each part, the cone's own change, and the combined change minus (1 + rounding)(1 + tilt)/(1 + cone) - 1."""
     k = stiffness(composite["results"]["fp_sharp"])
     k0 = stiffness(aligned["results"]["fp"])
     out = []
@@ -197,13 +186,7 @@ def composite_section():
 
 
 def edge_ring_change(aligned, tilted, deg, D_um):
-    """
-    The frustum's contact edge around the rim, per ray: the tilted ring, its estimate
-    an.tilted_flank_width, and the tilt's change, tilted minus aligned ring on the same mesh,
-    against the estimate's change. A mesh reads the flank strip short by about the same
-    amount on both rings, so the change is what it resolves. aligned and tilted are the
-    loaded profile_fec_D*.npz of the aligned and tilted runs at centre depth D_um, on the same rays.
-    """
+    """Frustum contact edge per ray: tilted ring, its estimate an.tilted_flank_width, and the tilted-minus-aligned change."""
     phi = np.asarray(tilted["edge_theta_rad"])
     if phi.shape != np.shape(aligned["edge_theta_rad"]) or not np.allclose(phi, aligned["edge_theta_rad"]):
         raise ValueError("the aligned and tilted rings are on different rays")
@@ -220,15 +203,13 @@ TILT_RUN = re.compile(r"tilt_([\d.]+)deg_h(\d+)(_edge)?")
 
 
 def aligned_run(name):
-    """The aligned half model on the same mesh as the tilted run name, of the same folder kind
-    (tilt_*deg_h*_edge are frustum-only reruns), or None when name is not a plain tilted run."""
+    """Aligned half model on the same mesh as tilted run name, or None if name is not a plain tilted run."""
     m = TILT_RUN.fullmatch(name)
     return f"tilt_0deg_h{m.group(2)}{m.group(3) or ''}" if m else None
 
 
 def edge_section(D_nm=842.5, max_h_nm=8):
-    """The tilt's change of the contact edge, by 30-degree sector, for the tilted runs at
-    h_min <= max_h_nm whose run and aligned run both used edge search version 2."""
+    """Tilt change of the contact edge by 30-degree sector, for runs at h_min <= max_h_nm using edge search v2."""
     out = ["", f"Frustum's contact edge around the rim at D = {D_nm} nm, beyond the rim (nm): tilted against aligned on the same mesh",
            "  run                     sector    aligned  tilted  estimate | change: FEM  estimate"]
     for path in sorted(RESULTS.glob("tilt_*deg_h*")):

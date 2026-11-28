@@ -1,31 +1,8 @@
 """
-Stage 3 of the elastic-punch FEM (Reviewer 3 item 2): the diamond punches'
-depth sweep (elastic_punch_contact.py) against the rigid punches' on the same
-substrate mesh (frustum_contact.py). For each punch and displacement D of the
-punch's top it prints:
-  - the load against the rigid punch's, and against the reduced-modulus
-    estimate: the substrate's compliance D / F_rigid in series with the punch
-    as a half-space, 1 / (2 b E*_punch), alone and with its shaft in uniaxial
-    stress, H / (pi E b R), R the radius at its top;
-  - the load against reciprocity: raising the rigid punch's surface by the
-    elastic punch's shortening c lowers its load by N sum_k F_k c_k / D, with
-    F_k the rigid punch's ring forces, exactly while the contact set stays put
-    (test_punch_rise_unloads_the_flat_punch_by_reciprocity);
-  - D split into the substrate's indentation w and the punch's shortening c at
-    the axis, which add up to D less the penalty's penetration, and c at the
-    flat edge;
-  - the load-weighted shortening sum F_k c_k / F as the shaft's plus a
-    fraction of the half-space tip's F / (2 b E*_punch);
-  - the punch's series compliance D (1 - F / F_rigid) / F: by reciprocity
-    its shortening weighted by the rigid punch's pressure, per unit load, so
-    that F = F_rigid(D - C F); as the shaft's H / (pi E b R) plus a fraction
-    of the half-space tip's 1 / (2 b E*_punch);
-  - for the frustum, the contact edge against the rigid punch's at the same D
-    and at the depth where the rigid punch carries the same load;
-then the frustum's load over the flat punch's at the same D and at the same
-axis indentation w(0).
+Elastic diamond punches (elastic_punch_contact.py) against rigid punches (frustum_contact.py) on the same
+substrate mesh: load, reduced-modulus and reciprocity estimates, shortening, series compliance and contact edge.
 
-Run from the repo root with the two runs' folders, e.g.
+Usage (from the repo root):
     python scripts/elastic_vs_rigid.py results_elastic_punch/band12_h8_g0.3 results_frustum_contact/band12_h8_g0.3 \
         | tee figures_contact/elastic_vs_rigid_h8.txt
 """
@@ -111,7 +88,7 @@ def main():
             print(f"    series compliance D (1 - F / F_rigid) / F = {1e6 * C:.6f} nm/mN = shaft "
                   f"{1e6 * C_shaft:.6f} + {(C - C_shaft) / C_tip:.4f} x half-space tip {1e6 * C_tip:.6f}")
             if punch == "fec":
-                # The rigid punch's edge grows about as D^2: interpolate its square root linearly
+                # The rigid edge grows about as D^2, so interpolate its square root
                 edge = np.array([0.0, *[max(q["contact_edge_um"] - b, 0.0) for q in rg["results"][punch]]])
                 D_same_load = np.interp(F, F_rigid, D_rigid)
                 edge_same_load = np.interp(D_same_load, D_rigid, np.sqrt(edge)) ** 2

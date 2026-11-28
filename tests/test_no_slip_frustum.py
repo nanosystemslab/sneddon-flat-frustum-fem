@@ -43,7 +43,7 @@ def test_kernel_is_zero_at_and_inside_the_edge():
 
 
 def test_no_slip_contact_settles_with_the_grid():
-    # the largest root, not the first one bracketed, so refining the grid moves the edge by < 0.1 nm
+    # The largest root, not the first bracketed
     edges = [10728.0 * (ns.radius_ratio(ns.xi_grid(XI_LIMIT, n), NU)[-1] - 1.0) for n in (300, 1200)]
     assert abs(edges[1] - edges[0]) < 0.1
     assert edges[1] == pytest.approx(4.2, abs=0.08)

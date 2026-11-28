@@ -1,16 +1,7 @@
 """
-Slices of the elastic_punch_contact.py punch meshes: the y = 0 symmetry face
-of the cylinder (FP) and the frustum (FEC) at h_min = 4 nm with the 12 nm
-flank band, drawn on the band12_h4 substrate face of plot_mesh_slices.py.
+y = 0 slices of the elastic_punch_contact.py punch meshes (band12_h4) on the plot_mesh_slices.py substrate face; caches faces in <out-dir>/mesh_slices/.
 
-  mesh_slices_punch   each punch on the substrate, whole and at the punch edge
-
-Each punch mesh is rebuilt with elastic_punch_contact.build_punch_mesh (2b
-tall, elements at most 0.05 b) and its face cached in
-<out-dir>/mesh_slices/punch_<fp|fec>_band12_h4.npz; the substrate face is
-plot_mesh_slices.py's cache there, built here if it is missing.
-
-Run from the repo root:
+Usage (from the repo root):
     python scripts/figures/plot_punch_mesh.py [--out-dir figures_contact] [--rebuild]
 """
 import argparse

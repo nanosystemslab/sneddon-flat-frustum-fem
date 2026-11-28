@@ -1,22 +1,9 @@
 """
-Rigid flat punch and frustum with the imperfections a real probe has: a rounded
-edge and a tilted face. Built on frustum_contact.py, with the same mesh, contact
-law and solver, so the only changes from the ideal runs are the punch surface
-and, for a tilt, the half model that a broken axial symmetry needs.
+Rigid flat punch and frustum with a rounded edge and/or tilted face, using the
+mesh, contact law and solver of frustum_contact.py (half model for a tilt).
+D is the face-centre depth (may be negative when tilted); h = D + first-contact offset.
 
-    mesh -> punches on the shared mesh -> depth sweep -> post-processing
-
-The rounded edge has an analytical reference (frustum_analytical.rounded_*). So
-does the tilted flat punch while the whole face stays in contact: the load does
-not change at equal centre depth, the moment is (4/3) E* b^3 tan(theta), and the
-trailing edge lifts off below D = 2 b tan(theta). Below that depth, and for the
-tilted frustum's flank, the FEM is the result.
-
-The depth D is that of the face centre, and a tilted punch first touches at
-D = -first_contact_offset, so depths may be negative. h = D + offset is the depth
-an instrument would read, measuring from first contact.
-
-Run:
+Usage:
     python imperfect_contact.py --rounding-nm 100 --hmin-nm 8 --growth 0.3 --band-nm 24 --band-inner-nm 100
     python imperfect_contact.py --tilt-deg 1 --hmin-nm 16 --growth 0.3 --band-nm 24 --depths-nm 100,374.5,842.5
 """
@@ -194,7 +181,6 @@ def main(argv=None):
         results[name] = rows
         if name == "fp":
             fp_solution = (model.uh, float(model.depth.value))
-            # A tilted frustum does not start from the flat punch: it starts from zero and extrapolates from its own depths
             if theta != 0.0:
                 fp_solution = None
 

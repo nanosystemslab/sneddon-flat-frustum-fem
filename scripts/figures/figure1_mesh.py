@@ -1,12 +1,7 @@
 """
-Figure 1 — Mesh visualization for flat punch and frustum (FEC) geometries.
+Figure 1: the flat punch and frustum gmsh meshes (as in flat_punch.py and frustum.py) rendered with PyVista.
 
-Builds the same gmsh meshes used in flat_punch.py and frustum.py, then renders
-each with PyVista showing element edges and nodes. Saves a per-geometry PNG
-plus a side-by-side comparison.
-
-Run:
-    python figure1_mesh.py
+Usage: python figure1_mesh.py
 """
 
 import numpy as np
@@ -17,9 +12,7 @@ from mpi4py import MPI
 from dolfinx.io import gmshio
 from dolfinx.plot import vtk_mesh
 
-# -------------------------------------------------------------------
-# Shared geometry / mesh parameters (matches flat_punch.py & frustum.py)
-# -------------------------------------------------------------------
+# Geometry and mesh parameters, as in flat_punch.py and frustum.py
 R_substrate = 3.0
 H_substrate = 3.0
 R_punch     = 0.5
@@ -115,7 +108,6 @@ def render_mesh(domain, cell_tags, title: str, out_png: str):
     p = pv.Plotter(off_screen=True, window_size=(1800, 1500))
     p.set_background("white")
 
-    # Material-colored faces with element edges
     p.add_mesh(
         grid,
         scalars="material",
@@ -127,7 +119,6 @@ def render_mesh(domain, cell_tags, title: str, out_png: str):
         opacity=1.0,
     )
 
-    # Camera: oblique view of the half-section
     p.camera_position = [
         (10.0, -10.0, 8.0),   # camera location
         (0.0,   0.0,  2.0),   # focal point near interface

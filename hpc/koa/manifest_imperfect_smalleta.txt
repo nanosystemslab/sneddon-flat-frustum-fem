@@ -1,5 +1,4 @@
-# The start of partial contact on a tilted flat punch, eta = h / (b tan theta) from 0.1 to 1, with fine
-# elements 600 nm inside the rim where the first contact patch lies, and the aligned half model on the same mesh.
+# Onset of partial contact on a tilted flat punch (eta = h / (b tan theta) from 0.1 to 1), plus the aligned half model.
 #   sbatch --array=0-1 --cpus-per-task=20 --mem=100G --export=ALL,MANIFEST=$M hpc/koa/run_imperfect_contact.slurm
 tilt_1deg_h16_in600 --tilt-deg 1 --hmin-nm 16 --band-nm 100 --band-inner-nm 600 --punches fp --depths-nm=-168.5,-159.1,-149.8,-131.0,-112.3,-93.6,-56.2,0
 tilt_0deg_h16_in600 --half-model --hmin-nm 16 --band-nm 100 --band-inner-nm 600 --punches fp --depths-nm=168.5,500,842.5

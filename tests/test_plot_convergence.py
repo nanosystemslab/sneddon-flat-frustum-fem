@@ -1,7 +1,4 @@
-"""
-The convergence figure (scripts/figures/plot_convergence.py): its two mesh families carry the
-paper's name for the fine elements along the flank, the strip.
-"""
+"""scripts/figures/plot_convergence.py: the mesh families use the paper's name "strip"."""
 import os
 import sys
 

@@ -1,12 +1,8 @@
 #!/bin/bash
-# One rounded-edge or tilted-punch configuration per array task, as in
-# run_frustum_contact.slurm: a manifest line is "<name> <imperfect_contact.py arguments>"
-# and results go to results_imperfect/<name>/.
-#
+# One imperfect_contact.py run per array task; manifest line "<name> <args>", results in results_imperfect/<name>/.
 #   M=hpc/koa/manifest_imperfect.txt; N=$(grep -cv -e '^#' -e '^$' $M)
 #   sbatch --array=0-$((N-1))%16 --export=ALL,MANIFEST=$M hpc/koa/run_imperfect_contact.slurm
-#
-# Every rank is one MPI process, so --cpus-per-task is the number of ranks.
+# --cpus-per-task is the number of MPI ranks.
 #SBATCH --job-name=sfff-imp
 #SBATCH --partition=shared,kill-shared     # kill-shared is preemptible: --requeue restarts the task
 #SBATCH --requeue
@@ -23,8 +19,7 @@ MANIFEST="${MANIFEST:?set MANIFEST=hpc/koa/manifest_imperfect*.txt}"
 LINE="$(grep -v -e '^#' -e '^$' "$MANIFEST" | sed -n "$((SLURM_ARRAY_TASK_ID + 1))p")"
 NAME="${LINE%% *}"
 ARGS="${LINE#* }"
-# An array index past the manifest's end, or a line with a name and no arguments, would
-# otherwise run the default punch into results_imperfect/ itself.
+# Guard against running the default punch into results_imperfect/ itself.
 if [ -z "$LINE" ] || [ -z "$NAME" ] || [ "$ARGS" = "$LINE" ]; then
     echo "[task $SLURM_ARRAY_TASK_ID] no manifest line with a name and arguments in $MANIFEST" >&2
     exit 1

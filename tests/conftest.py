@@ -1,5 +1,5 @@
 import os
 import sys
 
-# The scripts live at the repository root (no package), so put it on the path.
+# Scripts live at the repo root (no package).
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))

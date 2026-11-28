@@ -1,16 +1,9 @@
 """
-A diamond punch's series compliance against its height. The coupled runs of
-elastic_punch_contact.py show that F = F_rigid (D - C F), where C is the punch's
-shortening weighted by the rigid punch's contact forces, per unit load; reciprocity makes
-that exact with the shortening under the elastic punch's own contact forces, while the
-contact set holds. Here the punch is loaded by the rigid punch's pressure instead, which
-needs no contact solve, so the height can be swept cheaply; that substitution is the
-approximation (C within 0.1 % of the coupled frustum and 2.7 % of the coupled cylinder at
-H = 2 b, the estimate on a 16 nm mesh and the coupled runs on 4 nm). The
-cylinder keeps softening with height; the frustum's shaft saturates, as its section grows.
+Diamond punch series compliance C against height, with F = F_rigid (D - C F).
+Loads the punch with the rigid flat punch's pressure instead of a coupled solve
+(C within 0.1 % (FEC) and 2.7 % (FP) of the coupled runs at H = 2 b).
 
-Run:
-    python punch_height_compliance.py --out figures_contact/punch_height_compliance.txt
+Usage: python punch_height_compliance.py --out figures_contact/punch_height_compliance.txt
 """
 
 import argparse
@@ -27,11 +20,7 @@ _T_NODES, _T_WEIGHTS = np.polynomial.legendre.leggauss(16)
 
 
 def rigid_ring_forces(nodes, F):
-    """
-    The sector's share of the load F on each ring hat, under the flat punch's exact
-    pressure F / (2 pi b sqrt(b^2 - r^2)): (1/4) int N_k(r) r / (b sqrt(b^2 - r^2)) dr F,
-    in t = sqrt(b^2 - r^2), where the integrand is smooth.
-    """
+    """Sector ring forces of the exact flat-punch pressure for load F (integrated in t = sqrt(b^2 - r^2))."""
     nodes = np.asarray(nodes, dtype=float)
     inside = nodes[nodes <= B * (1.0 + 1e-12)]
     forces = np.zeros(len(nodes))
@@ -83,7 +72,7 @@ def main(argv=None):
     parser.add_argument("--growth", type=float, default=0.3)
     parser.add_argument("--out", type=str, default="figures_contact/punch_height_compliance.txt")
     args = parser.parse_args(argv)
-    # Punch elements grow with the height: their facets matter less in a wider shaft
+    # Coarser punch elements for taller punches: facets matter less in a wider shaft
     sweep = [(1.0, 0.05), (2.0, 0.05), (5.0, 0.15), (10.0, 0.3)]
     k = 2.0 * B * fc.E_STAR
     lines = [f"Series compliance C of a diamond punch under the rigid flat punch's pressure, h_min = {args.hmin_nm:g} nm, "

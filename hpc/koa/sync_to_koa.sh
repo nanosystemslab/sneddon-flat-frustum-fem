@@ -1,11 +1,10 @@
 #!/bin/bash
-# Push the code to Koa; results and logs already there are left alone.
-# Uses the `koa` host alias from ~/.ssh/config: log in first (ssh koa, with DUO).
+# Push the code to Koa (results and logs there are left alone); log in first with `ssh koa`.
 set -euo pipefail
 KOA="${KOA:-koa}"
 KOA_DEST="${KOA_DEST:-sneddon-flat-frustum-fem}"
 LOCAL="$(cd "$(dirname "$0")/../.." && pwd)"     # repo root
-# Files kept out of git on this machine (.git/info/exclude) stay off Koa as well.
+# .git/info/exclude files stay off Koa too.
 LOCAL_ONLY=()
 [ -f "$LOCAL/.git/info/exclude" ] && LOCAL_ONLY=(--exclude-from="$LOCAL/.git/info/exclude")
 

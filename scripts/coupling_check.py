@@ -1,25 +1,8 @@
 """
-Stage 2 check of the coupled solve (elastic_punch_contact.solve_coupled) on
-the coarse meshes of tests/test_punch_coupling.py: the diamond punch pressed
-into steel by its top, the flat punch to 0.7 um and the frustum to 4.8 um
-(past the small-strain limit, so that its flank contact spans elements of
-these meshes). For each punch it prints:
-  - a punch a million times stiffer than diamond, against the rigid punch;
-  - the misfit of each pass, with and without Aitken relaxation. Unrelaxed,
-    each pass shrinks it by the ratio of the punch's compliance to the
-    substrate's for its slowest shape;
-  - the loads on the shaft, the contact and the substrate's base;
-  - the punch's shortening c on the axis, at the edge and weighted by the
-    ring forces (sum F_k c_k / F, the work-conjugate mean), against its shaft
-    in uniaxial stress, F H / (pi E b R) with R the radius at its top; the
-    same with the confined modulus M, a lower bound on the weighted mean
-    (complementary energy: each section carries F); and its tip as a
-    half-space, F / (2 b E*), the indenter's term in the reduced modulus;
-  - the load against the rigid punch's, and the reduced-modulus estimate.
+Check of elastic_punch_contact.solve_coupled on the coarse test meshes: stiff-punch limit, Aitken vs
+unrelaxed misfit, load balance, punch shortening and the reduced-modulus estimate.
 
-Coarse meshes: the numbers check the coupling, not the physics (stage 3).
-About 3 min on the Mac. Run from the repo root:
-    python scripts/coupling_check.py | tee figures_contact/coupling_check.txt
+Usage (from the repo root): python scripts/coupling_check.py | tee figures_contact/coupling_check.txt
 """
 import sys
 import time
@@ -39,12 +22,7 @@ DEPTH = {"fp": 0.7, "fec": 4.8}                  # um, the displacement of the p
 
 
 def punch_compliances(punch):
-    """
-    Shortening of the punch per unit load (um/uN): its shaft in uniaxial
-    stress, int dz / (E pi R(z)^2) = H / (pi E b R) with R the radius at its
-    top; the same with the confined modulus M = E (1 - nu) / ((1 + nu)(1 - 2 nu))
-    in place of E; and its tip as a half-space, 1 / (2 b E*).
-    """
+    """Punch shortening per unit load (um/uN): uniaxial shaft, shaft with the confined modulus, half-space tip."""
     b, H, E, nu = fc.B_FLAT, ep.H_FACTOR * fc.B_FLAT, ep.E_PUNCH, ep.NU_PUNCH
     R = b if punch == "fp" else b + H * np.tan(fc.ALPHA)
     M = E * (1 - nu) / ((1 + nu) * (1 - 2 * nu))
@@ -52,14 +30,14 @@ def punch_compliances(punch):
 
 
 def rings(punch):
-    """Ring nodes over the punch's lower surface: the face, and the frustum's flank band"""
+    """Ring nodes over the punch's face and, for the frustum, its flank band."""
     if punch == "fp":
         return fc.ring_nodes(H_MIN, GROWTH, r_out=fc.B_FLAT)
     return fc.ring_nodes(H_MIN, GROWTH, r_out=fc.B_FLAT + BAND, band=BAND)
 
 
 def contact_edge(model):
-    """The frustum's contact radius, averaged over three rays"""
+    """Frustum contact radius averaged over three rays."""
     radii = fc.B_FLAT + np.linspace(-H_MIN, BAND, 1401)
     return float(np.mean(fc.contact_edge(model, radii, np.radians([5.0, 45.0, 85.0]))))
 
@@ -78,10 +56,10 @@ def main():
     fc.solve_depth(flat, DEPTH["fp"])
 
     def coupled(punch, E, **kwargs):
-        """The rigid punch's solve, then the coupled solve from it, as in the tests"""
+        """Rigid solve, then the coupled solve started from it, as in the tests."""
         substrate = fc.setup_model(domain, ft, punch, degree=2, kappa0=1e3, solver="mumps")
         if punch == "fec":
-            fc.start_from(substrate, flat.uh, DEPTH["fp"])        # the frustum starts from the flat punch
+            fc.start_from(substrate, flat.uh, DEPTH["fp"])
         punch_domain, _, punch_ft = punch_meshes[punch]
         elastic = ep.setup_punch(punch_domain, punch_ft, punch, E=E, solver="mumps")
         rigid = fc.solve_depth(substrate, DEPTH[punch])
@@ -121,8 +99,7 @@ def main():
               f"F times the shaft's compliance {1e3 * F * shaft:.1f} nm, its lower bound {1e3 * F * confined:.1f} nm, "
               f"the half-space tip's {1e3 * F * tip:.1f} nm")
         print(f"    weighted mean = shaft + {(c_mean - F * shaft) / (F * tip):.3f} x half-space tip")
-        # Reduced-modulus view: the substrate indented by D - c(0), the punch's
-        # compliance relative to the substrate's half-space value 1 / (2 b E*_steel)
+        # Punch compliance relative to the substrate's half-space value 1 / (2 b E*_steel)
         ratio = {k: v * 2 * b * fc.E_STAR for k, v in (("shaft", shaft), ("tip", tip))}
         print(f"  c(0) / (D - c(0)) = {c0 / (D - c0):.3f}; relative to the substrate's half-space compliance: "
               f"shaft {ratio['shaft']:.3f}, half-space tip {ratio['tip']:.3f} (E*_steel / E*_diamond)")

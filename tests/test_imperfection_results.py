@@ -16,8 +16,7 @@ def rows(pairs, h0=0.0):
 
 
 def runs(rho, tau, extra=0.0):
-    """Rounding alone lowers the load by rho, tilt alone changes it by tau, and the
-    combined punch by (1 + rho)(1 + tau)(1 + extra) - 1, at depths 0.1 and 0.5 um."""
+    """Combined change is (1 + rho)(1 + tau)(1 + extra) - 1."""
     depths = (0.1, 0.5)
     rounding = {"results": {"fp": rows([(D, K * D * (1 + rho)) for D in depths]),
                             "fp_sharp": rows([(D, K * D) for D in depths])}}
@@ -45,8 +44,7 @@ def test_an_interaction_shows_as_the_difference():
 
 
 def test_the_cone_is_counted_once_for_the_frustum():
-    """The frustum's rounded and tilted runs both carry the cone's own change c against the
-    sharp aligned FP, so adding them must remove one c: (1 + rho)(1 + tau)(1 + c) - 1."""
+    """The frustum's cone change c is counted once: (1 + rho)(1 + tau)(1 + c) - 1."""
     rho, tau, c = -0.001, 0.0002, 0.0003
     composite, rounding, tilt, aligned = runs(rho=rho, tau=tau)
     depths = (0.1, 0.5)
@@ -72,8 +70,7 @@ def ring(phi_deg, edge_nm):
 
 
 def test_edge_change_reads_the_tilted_ring_against_the_aligned_one():
-    """A mesh that reads every flank strip 2 nm short shifts both rings alike, so the
-    tilt's change matches the estimate's change even though each ring is 2 nm low."""
+    """A uniform 2 nm under-read of the flank strip cancels in the tilt's change."""
     phi = ir.np.array([2.5, 92.5, 177.5])
     deg, D = 1.0, 0.8425
     est = [1e3 * ir.an.tilted_flank_width(ir.np.radians(p), D, ir.np.radians(deg), ir.B, ir.ALPHA) for p in phi]

@@ -1,8 +1,5 @@
-# Mesh refinement at L = 100 b (kappa0 = 1e3, CG + GAMG, default depth sweep to 842.5 nm).
-# Edge element size h_min at growth 0.3, then the growth at h_min = 4 nm.
-# P2 dofs (local meshing, gmsh 4.13.1): h32 0.25 M, h16 0.48 M, h8 0.95 M, h4 1.9 M,
-# h2 3.8 M, h1 ~7.6 M (extrapolated); h4 at growth 0.5 0.91 M, at growth 0.2 3.7 M.
-# Fields (XDMF) are written at the deepest depth.
+# Mesh refinement at L = 100 b: h_min at growth 0.3, then growth at h_min = 4 nm.
+# P2 dofs: h8 0.95 M, h4 1.9 M, h2 3.8 M, h1 ~7.6 M; h4 at growth 0.2 3.7 M.
 mesh_h32_g0.3 --L-factor 100 --hmin-nm 32 --growth 0.3 --solver gamg
 mesh_h16_g0.3 --L-factor 100 --hmin-nm 16 --growth 0.3 --solver gamg
 mesh_h8_g0.3 --L-factor 100 --hmin-nm 8 --growth 0.3 --solver gamg

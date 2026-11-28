@@ -1,34 +1,10 @@
 """
-Rigid frustum (flat-ended cone, FEC) and rigid cylindrical flat punch (FP)
-pressed into an elastic substrate with frictionless, non-bonded contact,
-on a 90-degree sector of quadratic tetrahedra at the nanoindenter probe scale.
+Rigid frustum (FEC) and flat punch (FP) in frictionless penalty contact with an
+elastic half-space, on a 90-degree sector of P2 tetrahedra. Units: um, uN, MPa.
 
-Same structure as frustum.py / flat_punch.py:
-    mesh -> governing equations -> boundary conditions -> solver -> post-processing
-
-Changes from frustum.py (JMR revision):
-  - The punch is rigid and is not meshed. Contact is the unilateral
-    (Signorini) condition u_z <= g(r) on the substrate surface, with g the
-    punch surface at depth D. It is frictionless and non-bonded, and the
-    solver finds the contact area. The condition is enforced with the penalty
-    method, contact pressure p = kappa <u_z - g>_+ with kappa = kappa0 E / h,
-    and solved by semismooth Newton iteration.
-  - Probe scale (b = 10.728 um), no rescaling. Units: um, uN, MPa.
-  - Displacement control: D is prescribed and the load is the integral of
-    the contact pressure.
-  - Depths stay within small strain: mean contact strain p_m / E* <= 5 %,
-    which the flat punch reaches first, at D = 0.025 pi b = 842.6 nm (runs stop at 842.5 nm).
-  - A 90-degree sector with symmetry planes x = 0 and y = 0 replaces the full
-    cylinder, since the loading is axisymmetric.
-  - Large substrate, R = H = L_factor * b, for the domain-size study.
-  - Reference solution: the handbook truncated cone (frustum_analytical.py).
-
-Run (local or Koa, serial or MPI):
-    python frustum_contact.py --L-factor 100 --hmin-nm 2 --growth 0.3 --band-nm 12   # the paper's mesh at 2 nm
-    mpirun -n 16 python frustum_contact.py --out-dir results_frustum_contact/L100
+Usage: mpirun -n 16 python frustum_contact.py --L-factor 100 --hmin-nm 2 --growth 0.3 --band-nm 12
 """
 
-# === Cell 1: Imports and Setup ===
 import argparse
 import json
 import os
@@ -51,27 +27,19 @@ from petsc4py import PETSc
 
 import frustum_analytical as an
 
-# === Cell 2: Parameters ===
-# Units: lengths in um, forces in uN, stresses in MPa (uN/um^2 = MPa)
-
-# Punch geometry (probe scale)
 B_FLAT = 10.728                    # um, flat-tip radius (face diameter 21.456 um)
 HALF_ANGLE_DEG = 30.0              # cone half-angle from the indenter axis (60 deg full cone)
 ALPHA = np.radians(HALF_ANGLE_DEG)
 COT_ALPHA = 1.0 / np.tan(ALPHA)
 
-# Substrate: 90-degree sector of a cylinder, top surface at z = 0
 SECTOR_DEG = 90.0
 N_SECTORS = 360.0 / SECTOR_DEG     # sector load -> full-punch load
 
-# Steel substrate
 E_SUBSTRATE = 200_000.0            # MPa
 NU_SUBSTRATE = 0.28
 
-# Contact quadrature (P2 trace times penalty kink)
-CONTACT_QUADRATURE_DEGREE = 6
+CONTACT_QUADRATURE_DEGREE = 6      # P2 trace times the penalty kink
 
-# Tags for physical groups
 SUBSTRATE_TAG = 1
 BOTTOM_TAG = 10        # z = -H, fixed
 TOP_INNER_TAG = 11     # z = 0, r < b (under the flat end)
@@ -102,28 +70,26 @@ def parse_args(argv=None):
     parser.add_argument("--degree", type=int, default=2, help="Lagrange degree of the displacement")
     parser.add_argument("--kappa0", type=float, default=1e3,
                         help="dimensionless penalty, kappa = kappa0 * E / h")
+    parser.add_argument("--contact-quad-degree", type=int, default=CONTACT_QUADRATURE_DEGREE,
+                        help="quadrature degree of the contact integral (sensitivity check)")
     parser.add_argument("--solver", choices=["gamg", "mumps"], default="gamg",
                         help="linear solver: CG + smoothed-aggregation AMG, or MUMPS LU")
     parser.add_argument("--export-depth-nm", type=float, default=None,
                         help="depth whose fields are written to XDMF (default: the deepest; <= 0 disables)")
     parser.add_argument("--mesh-algo3d", type=int, default=1,
                         help="gmsh Mesh.Algorithm3D (1 = Delaunay, 10 = HXT)")
+    parser.add_argument("--half-angle-deg", type=float, default=HALF_ANGLE_DEG,
+                        help="cone half-angle from the axis (deg); the paper's probe is 30")
     parser.add_argument("--out-dir", type=str, default="results_frustum_contact")
     return parser.parse_args(argv)
 
 
-# === Cell 3: Mesh Generation ===
 def build_mesh(L_factor, h_min, growth, comm, h_max_factor=0.2, algo3d=1, band=0.0, band_inner=0.0,
                sector_deg=SECTOR_DEG):
     """
-    Quarter cylinder R = H = L_factor * b with the circle r = b imprinted on
-    the top face, so the flat-to-cone junction of the punch lies on mesh edges.
-    Element size h = h_min + growth * (distance from the edge ring r = b, z = 0),
-    or with band > 0, from the surface strip b <= r <= b + band, z = 0, where
-    the frustum's contact edge moves onto the cone flank. band_inner extends
-    that strip inward, to b - band_inner, over a rounded edge. sector_deg = 180
-    gives the half cylinder y >= 0 that a tilt about the y axis needs, with the
-    single symmetry plane y = 0.
+    Cylinder sector R = H = L_factor * b with the ring r = b imprinted on top.
+    Size h = h_min + growth * (distance from the ring, or from the strip
+    b - band_inner <= r <= b + band). sector_deg = 180 for a tilted punch.
     """
     R = H = L_factor * B_FLAT
     gmsh.initialize()
@@ -141,7 +107,6 @@ def build_mesh(L_factor, h_min, growth, comm, h_max_factor=0.2, algo3d=1, band=0
         gmsh.model.addPhysicalGroup(3, [volumes[0][1]], SUBSTRATE_TAG)
         gmsh.model.setPhysicalName(3, SUBSTRATE_TAG, "Substrate")
 
-        # Classify boundary surfaces by center of mass
         tol = 1e-6 * R
         groups = {BOTTOM_TAG: [], TOP_INNER_TAG: [], TOP_OUTER_TAG: [],
                   SYM_X_TAG: [], SYM_Y_TAG: [], SIDE_TAG: []}
@@ -169,9 +134,7 @@ def build_mesh(L_factor, h_min, growth, comm, h_max_factor=0.2, algo3d=1, band=0
             gmsh.model.addPhysicalGroup(2, surfs, tag_id)
             gmsh.model.setPhysicalName(2, tag_id, names[tag_id])
 
-        # Size field from the exact distance to the edge ring (r = b, z = 0), or
-        # to the strip b - band_inner <= r <= b + band: radial excess max(0, |r - c| - w/2)
-        # about the strip's middle c, written (t + |t|)/2 for MathEval
+        # Distance to the strip: max(0, |r - c| - w/2) written (t + |t|)/2 for MathEval
         field = gmsh.model.mesh.field.add("MathEval")
         if band + band_inner > 0.0:
             t = (f"(Fabs(Sqrt(x*x + y*y) - {B_FLAT + 0.5 * (band - band_inner)})"
@@ -196,7 +159,6 @@ def build_mesh(L_factor, h_min, growth, comm, h_max_factor=0.2, algo3d=1, band=0
     return domain, cell_tags, facet_tags
 
 
-# === Cell 4: Verify Mesh Tags ===
 def facet_counts(facet_tags, comm):
     return {tag: comm.allreduce(len(facet_tags.find(tag)), op=MPI.SUM)
             for tag in (BOTTOM_TAG, TOP_INNER_TAG, TOP_OUTER_TAG, SYM_X_TAG, SYM_Y_TAG, SIDE_TAG)}
@@ -211,7 +173,6 @@ def edge_aspect_ratio(domain):
     return length.max(axis=1) / length.min(axis=1)
 
 
-# === Cell 5: Material Properties ===
 E_STAR = an.reduced_modulus(E_SUBSTRATE, NU_SUBSTRATE)      # rigid punch
 
 
@@ -315,19 +276,11 @@ def punch_surface(punch, r, depth):
 
 def imperfect_surface(punch, x, y, depth, rounding=0.0, tilt=0.0, iterations=None):
     """
-    Height of a rounded and tilted rigid punch above the point (x, y) at depth D of
-    its face centre, and the radius in the punch's own frame of the point it
-    meets there; UFL or NumPy depending on x. rounding is the edge radius (b stays
-    the sharp-corner radius, frustum_analytical.rounded_profile). tilt rotates
-    the punch about the y axis through the face centre, the leading edge at
-    x > 0 going down. In the punch's frame the surface is z' = f(r'), with
-        x' = x cos(tilt) - w sin(tilt),  z' = x sin(tilt) + w cos(tilt),  w = z + D,
-    implicit in w. Fixed-point iteration from the rotated plane, x' = x / cos(tilt),
-    contracts by f' tan(tilt) per step, so the error after n steps is about
-    f (f' tan(tilt))^n, which is largest where a flat punch's arc turns vertical.
-    A UFL form's cost grows steeply with the nesting, so UFL stops at n = 4, under
-    0.2 nm within 100 nm of the corner at 3 deg; NumPy goes on.
-    The gap is still measured vertically at reference positions (setup_model).
+    Surface height of a rounded, tilted punch above (x, y) at depth D, and the
+    radius in the punch frame; UFL or NumPy depending on x. tilt is about the
+    y axis, x > 0 side down. The implicit rotated surface is solved by
+    fixed-point iteration (error ~ f (f' tan tilt)^n; UFL stops at n = 4,
+    < 0.2 nm at 3 deg, since form cost grows with nesting).
     """
     numeric = isinstance(x, (np.ndarray, float))
     sqrt, maximum, minimum = (np.sqrt, np.maximum, np.minimum) if numeric else (ufl.sqrt, ufl.max_value, ufl.min_value)
@@ -360,9 +313,6 @@ def setup_model(domain, facet_tags, punch, degree=2, kappa0=1e3, solver="gamg", 
     comm = domain.comm
     fdim = domain.topology.dim - 1
 
-    # === Cell 6: Governing Equations (Function Space and Variational Formulation) ===
-    # Linear elasticity without body force, plus the contact traction of Cell 7:
-    #   find u:  int sigma(u) : eps(v) dx + int_Gc p(u) v_z ds = 0  for all admissible v
     V = fem.functionspace(domain, ("Lagrange", degree, (3,)))
     uh = fem.Function(V, name="Displacement")
     du = fem.Function(V)
@@ -378,13 +328,10 @@ def setup_model(domain, facet_tags, punch, degree=2, kappa0=1e3, solver="gamg", 
 
     elastic = ufl.inner(sigma(uh), epsilon(v)) * ufl.dx
 
-    # === Cell 7: Boundary Conditions ===
-    # Bottom (z = -H): fixed. Side (r = R): traction-free.
     bottom_facets = facet_tags.find(BOTTOM_TAG)
     bc_bottom = fem.dirichletbc(np.zeros(3, dtype=default_scalar_type),
                                 fem.locate_dofs_topological(V, fdim, bottom_facets), V)
     bottom_z_dofs = fem.locate_dofs_topological(V.sub(2), fdim, bottom_facets)
-    # Symmetry planes: zero normal displacement, free tangential sliding
     bc_symx = (fem.dirichletbc(default_scalar_type(0.0),
                                fem.locate_dofs_topological(V.sub(0), fdim, facet_tags.find(SYM_X_TAG)),
                                V.sub(0)) if sector_deg < 180.0 else None)
@@ -393,16 +340,9 @@ def setup_model(domain, facet_tags, punch, degree=2, kappa0=1e3, solver="gamg", 
                               V.sub(1))
     bcs = [bc_bottom, bc_symx, bc_symy] if sector_deg < 180.0 else [bc_bottom, bc_symy]
 
-    # Contact (top, z = 0): frictionless, non-bonded. The surface may not rise
-    # above the rigid punch, u_z <= g(r) (gap measured vertically in the
-    # reference configuration, as in the half-space theory). Penalty traction
-    # p = kappa <u_z - g>_+ with kappa = kappa0 E / h. The FP punch face covers
-    # r < b only (its side wall is vertical); the FEC cone continues beyond b.
-    # An elastic punch (elastic_punch_contact.py) with its top at depth D also
-    # rises by its own shortening, set by set_punch_rise: a field on V, zero
-    # for the rigid punch, whose z-dofs line up with those of uh. A rounded or
-    # tilted punch (imperfect_surface) keeps the same law. The tilted FP's face
-    # projects inside r < b, so it is cut off in the punch's own frame.
+    # Penalty contact p = kappa <u_z - g>_+, kappa = kappa0 E / h, gap measured
+    # vertically in the reference configuration as in half-space theory.
+    # rise is an elastic punch's own shortening (zero for a rigid punch).
     depth = fem.Constant(domain, default_scalar_type(0.0))
     rise = fem.Function(V, name="Punch_rise")
     x = ufl.SpatialCoordinate(domain)
@@ -427,8 +367,6 @@ def setup_model(domain, facet_tags, punch, degree=2, kappa0=1e3, solver="gamg", 
     kappa_cells = fem.Function(DG0)
     kappa_cells.interpolate(fem.Expression(kappa, DG0.element.interpolation_points()))
 
-    # Nodal contact forces int p phi_i ds and nodal areas int phi_i ds of the
-    # owned surface z-dofs, for the ring-averaged pressure (ring_pressure)
     n_owned = V.dofmap.index_map.size_local * V.dofmap.index_map_bs
     ring_dofs = top_z_dofs[top_z_dofs < n_owned]
     ring_xy = V.tabulate_dof_coordinates()[ring_dofs // 3, :2]
@@ -439,14 +377,9 @@ def setup_model(domain, facet_tags, punch, degree=2, kappa0=1e3, solver="gamg", 
     ring_area = nodal_area.array_r[ring_dofs].copy()
     nodal_area.destroy()
 
-    # === Cell 8: Solver ===
-    # Semismooth Newton on the penalized problem (solve_depth); each step is a
-    # linear elastic solve with the current contact set. The residual is the
-    # gradient of the convex energy
-    #   Pi(u) = 1/2 int sigma(u) : eps(u) dx + 1/2 int_Gc kappa <u_z - g>_+^2 ds,
-    # and each step is shortened until it lowers Pi, since full steps can cycle
-    # between contact sets when the penalty is stiff. The energy change along
-    # a step, Pi(u + t du) - Pi(u), is integrated pointwise so it does not cancel.
+    # Line search on Pi(u) = 1/2 int sigma:eps + 1/2 int kappa <u_z - g>_+^2, since full
+    # Newton steps can cycle between contact sets; Pi(u + t du) - Pi(u) is integrated
+    # pointwise so it does not cancel.
     step = fem.Constant(domain, default_scalar_type(1.0))
     energy_change = ((step * ufl.inner(sigma(uh), epsilon(du))
                       + 0.5 * step**2 * ufl.inner(sigma(du), epsilon(du))) * ufl.dx
@@ -477,15 +410,8 @@ def setup_model(domain, facet_tags, punch, degree=2, kappa0=1e3, solver="gamg", 
 
 def set_punch_rise(model, nodes, rise):
     """
-    Raise the punch surface by rise(r), linear between the ring nodes (the
-    hat functions of ring_pressure) and constant past the last one: an
-    elastic punch's shortening below its top, so that its surface is
-    g(r) + rise(r) at the depth of its top. Zero, the default, is the rigid
-    punch. Applies from the next solve_depth, which starts from the current
-    displacement moved with the punch surface by the change of the rise, so
-    from the same penetration and contact set. Left behind, the surface
-    would fall out of contact under a raised punch. The constrained dofs
-    (the fixed base) stay put.
+    Raise the punch surface by rise(r) (an elastic punch's shortening), and move
+    the displacement with it so the contact set is kept for the next solve.
     """
     nodes, rise = np.asarray(nodes, dtype=float), np.asarray(rise, dtype=float)
     change = -model.rise.x.array
@@ -501,16 +427,9 @@ def set_punch_rise(model, nodes, rise):
 
 def solve_depth(model, D, rtol=1e-9, max_it=50):
     """
-    Solve the contact problem at indentation depth D and return the load,
-    force balance and contact size. Warm start: the current state scaled by
-    the depth ratio about the punch's rise (set_punch_rise), so that the
-    penetration scales with the depth. That is exact for the flat punch,
-    rigid or raised in proportion to the depth (the penalized problem is
-    homogeneous in u, D and the rise), and close for the frustum. The fixed
-    base stays put. Each Newton step is halved until it lowers the penalized
-    energy enough (Armijo condition). A tilted punch's problem is not homogeneous
-    in D, so it extrapolates from its last two depths instead, which is exact
-    for a flat punch in full contact (linear in D at fixed tilt).
+    Solve at depth D; return load, force balance and contact size. Warm start
+    scales the last state by the depth ratio (exact for the flat punch); a
+    tilted punch extrapolates from its last two depths instead.
     """
     comm = model.domain.comm
     D_prev = float(model.depth.value)
@@ -561,7 +480,6 @@ def solve_depth(model, D, rtol=1e-9, max_it=50):
     if model.tilt != 0.0:
         model.history = [*(h for h in model.history[-1:] if h[0] != D), (D, uh.x.array.copy())]
 
-    # Load from the contact pressure; force balance from the support reactions
     F = model.n_sectors * comm.allreduce(fem.assemble_scalar(model.load_form), op=MPI.SUM)
     with model.reactions.localForm() as loc:
         loc.set(0.0)
@@ -576,7 +494,6 @@ def solve_depth(model, D, rtol=1e-9, max_it=50):
     moment = (model.n_sectors * comm.allreduce(fem.assemble_scalar(model.moment_form), op=MPI.SUM)
               if model.n_sectors <= 2.0 + 1e-9 else None)
 
-    # Largest nodal penetration of the punch surface
     z_top, r_top = imperfect_surface(model.punch, model.top_xyz[:, 0], model.top_xyz[:, 1], D, model.rounding, model.tilt)
     pen = uh.x.array[model.top_z_dofs] - model.rise.x.array[model.top_z_dofs] - z_top
     if model.punch == "fp":
@@ -590,17 +507,14 @@ def solve_depth(model, D, rtol=1e-9, max_it=50):
 
 def start_from(model, uh, depth):
     """
-    Start the next solve from displacement uh (same mesh) at depth `depth`,
-    which solve_depth rescales to the new depth. The frustum starts from the
-    flat punch: from zero, Newton first assumes contact wherever the rigid
-    cone would penetrate and sheds it only a few points per iteration.
+    Start the next solve from uh at `depth`. The frustum starts from the flat
+    punch, since from zero Newton sheds the over-predicted contact very slowly.
     """
     model.uh.interpolate(uh)
     model.uh.x.scatter_forward()
     model.depth.value = depth
 
 
-# === Cell 9: Post-processing (surface profiles) ===
 def _evaluate(model, func, points):
     """Evaluate func at points (same array on every rank); returns values on every rank."""
     comm = model.domain.comm
@@ -653,13 +567,7 @@ def contact_pressure(model, r, theta):
 
 
 def ring_nodes(h_min, growth, r_out=B_FLAT, band=0.0):
-    """
-    Radii of the ring averages (ring_pressure): from the edge ring r = b
-    inward to the axis and outward to r_out, in steps of the element size
-    at the node nearer the edge, h = h_min + growth * (distance from the edge
-    ring, or from the flank band b <= r <= b + band), so each ring is about
-    one element wide. The ring on the axis is at least one element wide too.
-    """
+    """Ring-average radii from the axis to r_out, about one local element size apart."""
     inward, r = [B_FLAT], B_FLAT
     while (r := r - (h_min + growth * (B_FLAT - r))) >= h_min + growth * (B_FLAT - r):
         inward.append(r)
@@ -671,11 +579,7 @@ def ring_nodes(h_min, growth, r_out=B_FLAT, band=0.0):
 
 
 def hat_sums(rho, values, nodes, comm):
-    """
-    Sums over all ranks of the values at radii rho weighted by the hat
-    functions of the nodes, sum_i N_k(rho_i) values_i, one per node. Radii
-    past the last node are left out, except those on it within round-off.
-    """
+    """Hat-function sums sum_i N_k(rho_i) values_i over all ranks, one per node."""
     keep = rho <= nodes[-1] * (1 + 1e-9)       # dofs on the rim r = b round either way
     rho = np.minimum(rho[keep], nodes[-1])
     k = np.clip(np.searchsorted(nodes, rho), 1, len(nodes) - 1)
@@ -687,15 +591,9 @@ def hat_sums(rho, values, nodes, comm):
 
 def ring_pressure(model, nodes):
     """
-    Contact pressure averaged over rings: the hat functions N_k(r) of the
-    nodes (ring_nodes) weight the nodal contact forces f_i = int p phi_i ds and
-    nodal areas a_i = int phi_i ds of the surface z-dofs,
-        p_k = sum_i N_k(r_i) f_i / sum_i N_k(r_i) a_i.
-    The pointwise pressure kappa <u_z - g>_+ jumps between neighbouring cells
-    because kappa = kappa0 E / h does, while the penetration is continuous.
-    By the discrete equilibrium the nodal contact forces are the elastic
-    reactions, which do not jump. Returns the ring averages and the sector's
-    ring areas sum_i N_k(r_i) a_i, on every rank.
+    Ring-averaged pressure p_k = sum N_k f_i / sum N_k a_i from nodal contact
+    forces, which are smooth where the pointwise penalty pressure jumps with h.
+    Returns the averages and ring areas on every rank.
     """
     comm = model.domain.comm
     nodes = np.asarray(nodes, dtype=float)
@@ -710,11 +608,7 @@ def ring_pressure(model, nodes):
 
 
 def wedge_pressure(model, nodes, phi, half_width):
-    """
-    ring_pressure over the wedge of surface within half_width of the azimuth phi:
-    a tilted punch's pressure depends on the azimuth, so the full ring would average
-    its leading and trailing sides. Returns the averages and the wedge's ring areas.
-    """
+    """ring_pressure restricted to the wedge within half_width of azimuth phi (tilted punch)."""
     comm = model.domain.comm
     nodes = np.asarray(nodes, dtype=float)
     keep = np.abs(np.angle(np.exp(1j * (model.ring_phi - phi)))) <= half_width
@@ -737,22 +631,14 @@ def _penetration(model, points):
     return np.where(r_p > B_FLAT, -1.0, delta) if model.punch == "fp" else delta
 
 
-# Version of contact_edge_search, written with each run. Version 1 (no key in older
-# results) refined only the coarse interval past the last point in contact and could miss
-# a flank strip past a gap at the corner; version 2 refines from there to r_hi.
 EDGE_SEARCH_VERSION = 2
 
 
 def contact_edge_search(model, thetas, r_lo, r_hi, n_coarse=400, n_fine=41):
     """
-    Outermost contact radius along the rays at angles thetas, for an edge whose place
-    is not known in advance: the last radius where the penetration changes sign,
-    on a coarse grid and then on a fine one from the last coarse point in contact to
-    r_hi. The fine pass covers that whole range, not only the next coarse interval:
-    at a sharp corner the FE contact set comes in pieces (the face, a gap just inside
-    the corner, a strip on the flank), and a strip narrower than the coarse step can
-    lie past a coarse point in the gap. NaN on a ray with no contact, as on a tilted
-    punch's lifted side, or with contact up to r_hi.
+    Outermost contact radius along each ray, coarse then fine search. The fine
+    pass runs to r_hi because the contact set can be split at a sharp corner.
+    NaN where there is no contact or contact reaches r_hi.
     """
     thetas = np.atleast_1d(np.asarray(thetas, dtype=float))
     coarse = np.linspace(r_lo, r_hi, n_coarse)
@@ -774,12 +660,7 @@ def contact_edge_search(model, thetas, r_lo, r_hi, n_coarse=400, n_fine=41):
 
 
 def contact_edge(model, r, thetas):
-    """
-    Frustum contact radius along the rays at angles thetas: the last radius
-    where the penetration u_z - g changes sign on the ascending radii r,
-    interpolated linearly between samples. The penalty pressure is kappa
-    times the penetration, so it vanishes there.
-    """
+    """Frustum contact radius per ray: last sign change of u_z - g on radii r."""
     r = np.asarray(r, dtype=float)
     thetas = np.atleast_1d(np.asarray(thetas, dtype=float))
     points = np.vstack([_surface_points(r, theta) for theta in thetas])
@@ -815,10 +696,7 @@ def export_fields(model, filename):
 
 
 def profile_radii(L_factor):
-    """
-    Sample radii along a surface ray: dense across the punch edge (log-spaced,
-    plus every 0.25 nm from 40 nm inside to 60 nm outside it), sparse far out.
-    """
+    """Surface sample radii, dense across the punch edge."""
     b = B_FLAT
     edge = b * np.concatenate([1 - np.logspace(-1, -5, 25), [1.0], 1 + np.logspace(-5, -1, 25)])
     return np.unique(np.concatenate([np.linspace(0.0, 0.9 * b, 40), edge,
@@ -827,9 +705,13 @@ def profile_radii(L_factor):
                                      np.geomspace(4.0 * b, 0.8 * L_factor * b, 40)]))
 
 
-# === Cell 10: Depth Sweep and Save Results ===
 def main(argv=None):
     args = parse_args(argv)
+    global CONTACT_QUADRATURE_DEGREE, HALF_ANGLE_DEG, ALPHA, COT_ALPHA
+    CONTACT_QUADRATURE_DEGREE = args.contact_quad_degree
+    HALF_ANGLE_DEG = args.half_angle_deg                  # other cone angles: the xi limits at 5 % strain
+    ALPHA = np.radians(HALF_ANGLE_DEG)
+    COT_ALPHA = 1.0 / np.tan(ALPHA)
     comm = MPI.COMM_WORLD
 
     def log(*msg):
@@ -909,10 +791,7 @@ def main(argv=None):
                 "newton_iterations": int(res["newton_iterations"]),
                 "solve_time_s": float(t_solve),
             }
-            # Past the handbook contact edge by four elements: the ring averages
-            # and the edge search cover every surface node that carries load.
-            # The search starts five edge elements inside the flat face, past
-            # the rim where the P2 surface can lose contact on coarse meshes.
+            # Search from 5 elements inside the rim (P2 can lose contact there) to 4 past the handbook edge
             r_far = a_ref + 4.0 * (h_min + args.growth * (a_ref - B_FLAT))
             extra = {}
             if punch == "fec":
@@ -971,7 +850,8 @@ def main(argv=None):
             "mesh": {"element": f"P{args.degree} tetrahedron", "cells": int(num_cells),
                      "dofs": int(num_dofs), "h_min_um": h_min, "growth": args.growth, "band_um": band,
                      "h_max_um": args.hmax_factor * args.L_factor * B_FLAT, "mesh_time_s": t_mesh},
-            "contact": {"method": "penalty", "kappa0": args.kappa0},
+            "contact": {"method": "penalty", "kappa0": args.kappa0,
+                        "quadrature_degree": CONTACT_QUADRATURE_DEGREE},
             "solver": {"linear": args.solver, "mpi_ranks": comm.size},
             "results": results,
         }

@@ -14,6 +14,7 @@ configuration per line.
 | `manifest_mesh.txt` | mesh refinement at L = 100 b |
 | `manifest_domain.txt` | domain size L = 25–400 b |
 | `manifest_penalty.txt` | penalty kappa0 = 1e2, 1e4 |
+| `manifest_quad.txt` | contact quadrature degree 4, 6, 8 at h_min = 8 nm |
 | `manifest_edge.txt` | refinement round 2: h2 and h1 rerun with ring-averaged pressures and the measured frustum edge, plus h0.5 (40 ranks, 180 GB) |
 | `manifest_band.txt` | flank band: element size from the strip b < r < b + 12 nm, h_min = 4, 2, 1 nm (h1: 40 ranks, 180 GB) |
 | `run_imperfect_contact.slurm` | array job for `imperfect_contact.py`: rounded edge and tilt, results in `results_imperfect/<name>/` |

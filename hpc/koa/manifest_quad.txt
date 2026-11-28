@@ -1,0 +1,6 @@
+# Contact quadrature degree (default 6) on the h_min = 8 nm mesh; compare with results_koa/mesh_h8_g0.3.
+#   M=hpc/koa/manifest_quad.txt
+#   sbatch --array=0-2 --cpus-per-task=10 --mem=40G --time=6:00:00 --export=ALL,MANIFEST=$M hpc/koa/run_frustum_contact.slurm
+quad_q4_h8 --L-factor 100 --hmin-nm 8 --growth 0.3 --solver gamg --contact-quad-degree 4
+quad_q6_h8 --L-factor 100 --hmin-nm 8 --growth 0.3 --solver gamg --contact-quad-degree 6
+quad_q8_h8 --L-factor 100 --hmin-nm 8 --growth 0.3 --solver gamg --contact-quad-degree 8

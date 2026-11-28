@@ -1,7 +1,4 @@
-"""
-Tests for the convergence analysis of the Koa studies (analyze_convergence.py),
-on synthetic data whose limits are known exactly.
-"""
+"""Tests for analyze_convergence.py on synthetic data with known limits."""
 
 import json
 
@@ -52,8 +49,31 @@ def test_series_picks_one_study_ordered_from_coarse_to_fine():
     assert list(err) == [0.014, 0.012, 0.011]
 
 
+def test_series_counts_repeat_runs_of_one_setting_once():
+    runs = {"k1e2": _summary(100, 0.008, 0.3, 1e2, 0.0086),
+            "k1e3": _summary(100, 0.008, 0.3, 1e3, 0.0090),
+            "k1e3_repeat": _summary(100, 0.008, 0.3, 1e3, 0.0090),   # e.g. quad_q6 = mesh_h8
+            "k1e4": _summary(100, 0.008, 0.3, 1e4, 0.0091)}
+    k, err = ac.series(runs, "kappa0", {"h_min_um": 0.008}, "fp", 0.7, "F_error_rel")
+    assert list(k) == [1e4, 1e3, 1e2]
+    assert list(err) == [0.0091, 0.0090, 0.0086]
+
+
+def test_series_rejects_repeat_runs_that_disagree():
+    runs = {"a": _summary(100, 0.008, 0.3, 1e3, 0.0090), "b": _summary(100, 0.008, 0.3, 1e3, 0.0095)}
+    with pytest.raises(ValueError):
+        ac.series(runs, "kappa0", {"h_min_um": 0.008}, "fp", 0.7, "F_error_rel")
+
+
+def test_studies_leave_out_other_quadrature_degrees():
+    runs = {"q6_default": _summary(100, 0.008, 0.3, 1e3, 0.0090),           # predates the key: degree 6
+            "q4": _summary(100, 0.008, 0.3, 1e3, 0.0080)}
+    runs["q4"]["contact"]["quadrature_degree"] = 4
+    k, err = ac.series(runs, "kappa0", ac.PENALTY, "fp", 0.7, "F_error_rel")
+    assert list(err) == [0.0090]
+
+
 def test_series_leaves_out_runs_that_predate_a_measurement():
-    # The frustum's contact edge is measured on rays only from the refinement round on
     runs = {f"h{h}": _summary(100, h, 0.3, 1e3, 0.01) for h in (0.004, 0.002, 0.001)}
     for name, edge in (("h0.002", 10.7391), ("h0.001", 10.7389)):
         runs[name]["results"]["fp"][1]["contact_edge_um"] = edge
@@ -63,8 +83,7 @@ def test_series_leaves_out_runs_that_predate_a_measurement():
 
 
 def test_flank_band_runs_form_their_own_study():
-    # Runs made before the band option have none; banded runs share L, growth
-    # and kappa0 with the mesh study but must not join it
+    # Banded runs share L, growth and kappa0 with the mesh study but must not join it
     runs = {"h4": _summary(100, 0.004, 0.3, 1e3, 0.011), "h2": _summary(100, 0.002, 0.3, 1e3, 0.010)}
     for h in (0.004, 0.002, 0.001):
         runs[f"band_h{h}"] = _summary(100, h, 0.3, 1e3, 0.009)
@@ -76,8 +95,7 @@ def test_flank_band_runs_form_their_own_study():
 
 
 def test_error_budget_recovers_what_remains_after_each_study():
-    # Additive synthetic errors on top of a true FEM-vs-handbook discrepancy
-    # of 1e-4: domain 0.8 / L, bulk grading 2 g^3, penalty -0.05 / kappa0
+    # True discrepancy 1e-4 plus domain 0.8 / L, grading 2 g^3, penalty -0.05 / kappa0
     err = lambda L, g, k: 1e-4 + 0.8 / L + 2.0 * g**3 - 0.05 / k
     runs = {f"L{L}": _summary(L, 0.008, 0.3, 1e3, err(L, 0.3, 1e3)) for L in (25, 50, 100, 200, 400)}
     runs |= {f"g{g}": _summary(100, 0.004, g, 1e3, err(100, g, 1e3)) for g in (0.5, 0.3, 0.2)}
@@ -101,3 +119,16 @@ def test_load_runs_reads_every_summary(tmp_path):
     runs = ac.load_runs(tmp_path)
     assert sorted(runs) == ["dom_L25", "dom_L50"]
     assert runs["dom_L50"]["geometry"]["L_factor"] == 50.0
+
+
+def test_load_runs_skips_other_half_angles(tmp_path):
+    for name, geometry in [("band12_h4", {"L_factor": 100.0, "half_angle_deg": 30.0}),
+                           ("old_run", {"L_factor": 100.0}),                     # predates the key: 30 deg
+                           ("angle52_h8", {"L_factor": 100.0, "half_angle_deg": 52.0}),
+                           ("angle72_h8", {"L_factor": 100.0, "half_angle_deg": 72.0})]:
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "simulation_parameters.json").write_text(
+            json.dumps({"geometry": geometry, "results": {}}))
+    assert sorted(ac.load_runs(tmp_path)) == ["band12_h4", "old_run"]
+    assert sorted(ac.load_runs(tmp_path, half_angle_deg=52.0)) == ["angle52_h8"]
+    assert len(ac.load_runs(tmp_path, half_angle_deg=None)) == 4

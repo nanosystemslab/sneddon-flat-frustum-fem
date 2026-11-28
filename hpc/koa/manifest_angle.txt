@@ -1,0 +1,7 @@
+# Other cone angles at the xi limits of the criterion: at 842.5 nm (5 % strain), alpha = 52 deg gives
+# xi = 0.10 (area +1 %) and 72 deg gives xi = 0.24 (load +1 %). The strip of fine elements covers the
+# flank contact: a - b = 54 nm at 52 deg, 306 nm at 72 deg. Two mesh levels each.
+angle52_h8_b64  --half-angle-deg 52 --L-factor 100 --hmin-nm 8  --growth 0.3 --band-nm 64  --solver gamg
+angle52_h4_b64  --half-angle-deg 52 --L-factor 100 --hmin-nm 4  --growth 0.3 --band-nm 64  --solver gamg
+angle72_h16_b340 --half-angle-deg 72 --L-factor 100 --hmin-nm 16 --growth 0.3 --band-nm 340 --solver gamg
+angle72_h8_b340  --half-angle-deg 72 --L-factor 100 --hmin-nm 8  --growth 0.3 --band-nm 340 --solver gamg

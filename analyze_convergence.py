@@ -1,8 +1,8 @@
 """
-Convergence analysis of the Koa studies of frustum_contact.py: mesh refinement
-(power-law extrapolation in the edge element size h_min and in the growth
-rate), domain size (fit of F = F_inf + c / L) and penalty stiffness. Reads
-results_koa/<name>/simulation_parameters.json, one directory per run.
+Convergence of the Koa studies of frustum_contact.py (mesh, grading, domain size,
+penalty) from results_koa/<run>/simulation_parameters.json.
+
+Usage: python analyze_convergence.py [results_dir]
 """
 
 import json
@@ -20,13 +20,26 @@ DOMAIN = {"h_min_um": 0.008, "growth": 0.3, "kappa0": 1e3, "band_um": 0.0}      
 PENALTY = {"L_factor": 100, "h_min_um": 0.008, "growth": 0.3, "band_um": 0.0}   # varies kappa0
 BAND = {"L_factor": 100, "growth": 0.3, "kappa0": 1e3, "band_um": 0.012}        # varies h_min, 12 nm flank band
 REFERENCE = {"L_factor": 100, "h_min_um": 0.004, "growth": 0.3, "kappa0": 1e3}
-DEFAULTS = {"band_um": 0.0}          # runs made before the flank-band option have no band
+DEFAULTS = {"band_um": 0.0,          # older runs have no band key
+            "quadrature_degree": 6}  # nor a quadrature key: they used 6 (mesh_h8 matches quad_q6_h8 exactly)
+QUAD = {"quadrature_degree": 6}     # the studies hold the contact quadrature at the default
+for _study in ("MESH", "GROWTH", "DOMAIN", "PENALTY", "BAND"):
+    globals()[_study] = {**globals()[_study], **QUAD}
 
 
-def load_runs(results_dir):
-    """{run name: summary} for every finished run (one with a simulation_parameters.json)."""
-    return {path.parent.name: json.loads(path.read_text())
+def load_runs(results_dir, half_angle_deg=30.0):
+    """
+    {run name: summary} for every finished run (one with a simulation_parameters.json)
+    at the given cone half-angle; the convergence studies are all at 30 deg, and the
+    52 and 72 deg runs (manifest_angle.txt) are another geometry. Runs without the key
+    predate the option and are at 30 deg. half_angle_deg=None keeps every run.
+    """
+    runs = {path.parent.name: json.loads(path.read_text())
             for path in sorted(pathlib.Path(results_dir).glob("*/simulation_parameters.json"))}
+    if half_angle_deg is None:
+        return runs
+    return {name: s for name, s in runs.items()
+            if s.get("geometry", {}).get("half_angle_deg", 30.0) == half_angle_deg}
 
 
 def _param(summary, name):
@@ -40,11 +53,7 @@ def _param(summary, name):
 
 
 def series(runs, vary, fixed, punch, D_um, field):
-    """
-    `field` of one punch at depth D_um across the runs sharing the `fixed`
-    parameters, ordered from the largest `vary` (coarsest) to the smallest.
-    Runs without the field (made before it was measured) are left out.
-    """
+    """`field` at depth D_um across runs sharing `fixed`, ordered coarsest `vary` first."""
     picked = []
     for summary in runs.values():
         if all(np.isclose(_param(summary, k), v) for k, v in fixed.items()):
@@ -52,15 +61,18 @@ def series(runs, vary, fixed, punch, D_um, field):
             if field in row:
                 picked.append((_param(summary, vary), row[field]))
     picked.sort(key=lambda pv: -pv[0])
-    return np.array([p for p, _ in picked]), np.array([v for _, v in picked])
+    unique = []                      # repeat runs of one setting (e.g. quad_q6 = mesh_h8) count once
+    for p, v in picked:
+        if unique and np.isclose(unique[-1][0], p):
+            if not np.allclose(unique[-1][1], v, rtol=1e-9, atol=1e-12):
+                raise ValueError(f"runs at {vary} = {p} disagree: {unique[-1][1]} vs {v}")
+            continue
+        unique.append((p, v))
+    return np.array([p for p, _ in unique]), np.array([v for _, v in unique])
 
 
 def power_law_limit(h, F):
-    """
-    Limit F_inf and observed order p of F(h) = F_inf + C h^p through three
-    levels h[0] > h[1] > h[2] at any spacing (Richardson extrapolation when
-    the refinement ratio is constant).
-    """
+    """F_inf and order p of F = F_inf + C h^p through three levels h[0] > h[1] > h[2], any spacing."""
     h0, h1, _ = np.asarray(h, dtype=float) / h[2]
     F0, F1, F2 = np.asarray(F, dtype=float)
     d_coarse, d_fine = F0 - F1, F1 - F2
@@ -80,13 +92,7 @@ def extrapolate_inverse_L(L, F):
 
 
 def error_budget(runs, punch, D_um):
-    """
-    Split the load error of the REFERENCE run into the parts the studies
-    measure, assuming they add: domain size (fit e_inf + c / L over every L,
-    or a power law through the three largest L), bulk grading and penalty
-    (power-law limits). The residual is the FEM's remaining discrepancy from
-    the handbook; edge refinement below 4 nm is within the mesh-to-mesh scatter.
-    """
+    """Split the REFERENCE run's load error into domain, grading, penalty and residual (assumed additive)."""
     def at(x, y, value):
         return y[np.isclose(x, value)][0]
 

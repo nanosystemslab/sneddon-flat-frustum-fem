@@ -31,6 +31,7 @@ figures_contact
 *.geo_unrolled
 *.vtu
 *.pvtu
+*.npz
 
 # Local script-run logs (regenerated on each run)
 *_rerun.log

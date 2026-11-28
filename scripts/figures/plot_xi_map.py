@@ -1,15 +1,7 @@
 """
-The flat-punch criterion along xi = D tan(alpha) / b, from the frictionless handbook
-solution (frustum_analytical.py), and where published tests sit on that axis.
+The flat-punch criterion along xi = D tan(alpha) / b from the analytical model of Popov et al., with published tests on the same axis (xi_map.pdf/png, xi_map.txt).
 
-  xi_map.pdf/png  load ratio at equal depth against the two approximations (a), area and
-                  load excess over the flat punch (b), published tests on the same axis (c)
-  xi_map.txt      the thresholds and the worked example quoted in the paper
-
-The published ranges are not computed from data files. Each is derived from depths and
-sizes printed in the paper named, with the reference as documented in PUBLISHED below.
-
-Run from the repo root:
+Usage (from the repo root):
     python scripts/figures/plot_xi_map.py [--out-dir figures_contact] [--no-tex]
 """
 import argparse
@@ -130,7 +122,7 @@ def threshold_lines(axes, xi_area, xi_load):
 def plot_load(ax, c):
     x = 1.0 + np.logspace(-7, 3, 2000)
     xi = an.xi_from_radius_ratio(x)
-    ax.plot(xi, an.load_ratio(x), color=c[0], lw=6.12, label="Exact (handbook)")
+    ax.plot(xi, an.load_ratio(x), color=c[0], lw=6.12, label="Analytical model [20]")
     grid = np.logspace(np.log10(XI_LIM[0]), np.log10(XI_LIM[1]), 400)
     ax.plot(grid, 1.0 + grid**2 / 6.0, color=c[1], lw=5.25, ls="--", label=r"Flat-punch expansion, $1 + \xi^2/6$")
     ax.plot(grid, (2.0 / np.pi) * (1.0 + grid / 2.0), color=c[2], lw=5.25, ls="-.",
@@ -142,6 +134,8 @@ def plot_load(ax, c):
     ax.set_yticks([0.5, 1, 2, 5, 10, 20, 50])
     ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:g}"))
     ax.yaxis.set_minor_formatter(FuncFormatter(lambda v, _: ""))
+    ax.plot([], [], color="0.45", ls=":", lw=3.15,
+            label=r"1\% excess: area at $\xi = 0.10$, load at $\xi = 0.25$")   # the dotted lines of every panel
     ax.legend(loc="upper left", fontsize=FONT_SMALL, **OPAQUE_LEGEND)
 
 
@@ -160,7 +154,7 @@ def plot_excess(ax, c, pct, xi_area, xi_load):
     ax.set_xscale("log")
     ax.set_yscale("log")
     ax.set_ylim(1e-3, 1e3)
-    ax.set_ylabel(rf"Excess over the FP (${pct}$)")
+    ax.set_ylabel(rf"Area or load excess" "\n" rf"over the FP (${pct}$)")
     ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:g}"))
     ax.legend(loc="lower right", fontsize=FONT_SMALL, **OPAQUE_LEGEND)
 

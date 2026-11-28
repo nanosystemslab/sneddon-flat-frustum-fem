@@ -1,23 +1,8 @@
 """
-Probe-scale figures of the rigid-punch contact FEM (frustum_contact.py)
-against the handbook solutions (frustum_analytical.py), from one run
-directory. The FEM runs at the probe's size (b = 10.728 um), so nothing is
-rescaled.
+Figures of one frustum_contact.py run against the handbook: displacement
+profile, contact pressure, load-depth, FEC vs FP, and the combined paper figure.
 
-  displacement_profile  surface displacement u_z(rho) at one depth (a), and
-                        across the flat edge, where the frustum's contact
-                        follows the cone (b)
-  contact_pressure      contact pressure -sigma_zz(rho, 0) on a log scale (a),
-                        and across the flat edge (b); the FEM values are
-                        averages over rings about one element wide
-  load_depth            load-depth curves (a) and the FEM's load error (b)
-  fec_vs_fp             the frustum relative to the flat punch: contact-area
-                        change (a) and load ratio (b)
-  fem_vs_handbook       displacement_profile, contact_pressure and fec_vs_fp
-                        as one figure, (a) to (f), for the paper
-
-Run after frustum_contact.py, e.g. on a run pulled from Koa:
-    python plot_contact_figures.py results_koa/mesh_h1_g0.3 --out-dir figures_contact
+Usage: python plot_contact_figures.py results_koa/mesh_h1_g0.3 --out-dir figures_contact
 """
 
 import argparse
@@ -32,10 +17,9 @@ import matplotlib.pyplot as plt
 
 import frustum_analytical as an
 
-# Optional: personal figure-styling module. Falls back to matplotlib
-# defaults if `figure_style` is not importable (set FIGURE_STYLE_DIR to its parent folder).
+# Optional figure_style module (FIGURE_STYLE_DIR = its parent folder); else matplotlib defaults
 try:
-    if os.environ.get("FIGURE_STYLE_DIR"):          # the folder that holds figure_style/
+    if os.environ.get("FIGURE_STYLE_DIR"):
         sys.path.append(os.environ["FIGURE_STYLE_DIR"])
     from figure_style.style import apply_style, save_figure, get_colors, FONT_LABEL  # noqa: E402
 except ImportError:
@@ -53,6 +37,27 @@ except ImportError:
             fig.savefig(f"{path}.{fmt}", dpi=dpi, bbox_inches="tight")
         if close:
             plt.close(fig)
+
+FONT_NOTE = 0.95 * FONT_LABEL   # labels drawn on the plots (were 0.7x, too small in print)
+WHITE = dict(facecolor="white", edgecolor="none", pad=1.5)   # opaque backing, so text never sits on a line
+_base_apply_style = apply_style
+
+
+def apply_style(use_tex=True):
+    """Shared style, all bold under LaTeX (bold mathtext would not fit the six-panel layout)."""
+    _base_apply_style(use_tex=use_tex)
+    if use_tex:
+        plt.rcParams.update({"font.weight": "bold", "axes.labelweight": "bold", "axes.titleweight": "bold",
+                             "text.latex.preamble": r"\AtBeginDocument{\bfseries\boldmath}"})
+
+
+def scale_fonts(factor):
+    """Multiply the style's font sizes by factor."""
+    for key in ("font.size", "axes.labelsize", "axes.titlesize", "xtick.labelsize", "ytick.labelsize", "legend.fontsize"):
+        if isinstance(plt.rcParams[key], (int, float)):
+            plt.rcParams[key] = factor * plt.rcParams[key]
+    plt.rcParams["legend.title_fontsize"] = plt.rcParams["legend.fontsize"]
+
 
 STRAIN_1PCT_DEPTH_UM = 0.1685          # 1 % mean contact strain
 EDGE_DISPLACEMENT_NM = (-30.0, 50.0)   # rho - b ranges of the panels across the flat edge
@@ -96,12 +101,9 @@ def load_profile(run_dir, punch, D_um):
 
 def compare_punches(summary):
     """
-    The frustum relative to the flat punch at each depth: load ratio
-    F_FEC / F_FP - 1 and contact-area change, from the FEM and the handbook.
-    The FEM area change is (a_edge / b)^2 - 1 when the run measured the
-    frustum's contact edge on rays; otherwise it is the difference of the two
-    contact areas on the same mesh over pi b^2, so the area both lose at the
-    rim of the discretized contact cancels.
+    FEC/FP load ratio and area change per depth, FEM and handbook. Without a
+    measured contact edge the FEM area change is the difference of the two
+    areas on the same mesh, so the rim loss cancels.
     """
     b = summary["geometry"]["b_um"]
     fp, fec = summary["results"]["fp"], summary["results"]["fec"]
@@ -154,7 +156,7 @@ def series_styles():
 
 
 def _panel(ax, letter):
-    ax.text(0.02, 0.97, f"({letter})", transform=ax.transAxes, va="top", fontsize=FONT_LABEL)
+    ax.text(0.02, 0.97, f"({letter})", transform=ax.transAxes, va="top", fontsize=FONT_LABEL, bbox=WHITE, zorder=10)
     ax.grid(True, alpha=0.3, which="both")
 
 
@@ -166,8 +168,8 @@ def _mark_depths(ax, summary):
                     (summary["small_strain"]["D_limit_um"], rf"$\varepsilon_\mathrm{{m}} = {100 * limit:g}\%$")):
         if D <= D_max * (1 + 1e-3):
             ax.axvline(1e3 * D, color="k", ls=":", alpha=0.5)
-            ax.text(1e3 * D, 0.03, f" {text}", transform=ax.get_xaxis_transform(), rotation=90,
-                    ha="right", va="bottom", fontsize=0.7 * FONT_LABEL)
+            ax.text(1e3 * D, 0.13, f" {text}", transform=ax.get_xaxis_transform(), rotation=90,
+                    ha="right", va="bottom", fontsize=FONT_NOTE, bbox=WHITE, zorder=10)
 
 
 def _axes_pair(axes, **kw):
@@ -199,19 +201,21 @@ def plot_displacement(run_dir, summary, D, styles, axes=None, letters="ab"):
                      **styles[punch]["analytical"])
         ax_edge.plot(x[edge], uz[edge], **styles[punch]["fem"])
     ax_edge.plot(x_line, -1e3 * (D - an.profile(b + 1e-3 * x_line, b, alpha)), color="0.45", lw=2.62, zorder=0)
-    ax_edge.annotate("frustum surface", (35.0, -1e3 * D + 35.0 / np.tan(alpha)), xytext=(4.0, -1e3 * D + 62.0),
-                     fontsize=0.7 * FONT_LABEL, color="0.3", arrowprops=dict(arrowstyle="-", color="0.45"))
+    ax_edge.annotate("Frustum\nsurface", (30.0, -1e3 * D + 30.0 / np.tan(alpha)), xytext=(23.0, -1e3 * D + 55.0),
+                     ha="right", va="center", fontsize=FONT_NOTE, color="0.3", bbox=WHITE, zorder=10,
+                     arrowprops=dict(arrowstyle="-", color="0.45"))
 
     ax.axvline(b, color="k", ls=":", alpha=0.5)
     ax.set_xlim(0.0, 4.0 * b)
     ax.set_xlabel(r"Radial distance $\rho$ ($\mu$m)")
     ax.set_ylabel(r"Surface displacement $u_z$ (nm)")
-    ax.legend(loc="lower right", title=rf"$D = {1e3 * D:g}$ nm")
+    ax.legend(loc="lower right", title=rf"{200 * D / (np.pi * b):.0f}\% strain")
     _panel(ax, letters[0])
-    for x_edge, text in ((0.0, r"$\rho = b$"), (1e3 * (a - b), rf"$a - b = {1e3 * (a - b):.1f}$ nm")):
-        ax_edge.axvline(x_edge, color="k", ls=":", alpha=0.5)
-        ax_edge.text(x_edge, 0.97, f" {text}", transform=ax_edge.get_xaxis_transform(),
-                     va="top", fontsize=0.7 * FONT_LABEL)
+    for x_edge, text, y, va, ha in ((0.0, r"$\rho = b$ ", 0.94, "top", "right"),
+                                    (1e3 * (a - b), rf"  $a - b = {1e3 * (a - b):.1f}$ nm", 0.06, "bottom", "left")):
+        ax_edge.axvline(x_edge, color="k", ls=":", alpha=0.5)          # a - b sits below the curves, clear of the
+        ax_edge.text(x_edge, y, text, transform=ax_edge.get_xaxis_transform(),   # frustum line at the top
+                     ha=ha, va=va, fontsize=FONT_NOTE, bbox=WHITE, zorder=10)
     ax_edge.set_xlim(*EDGE_DISPLACEMENT_NM)
     ax_edge.set_ylim(-1e3 * D - 8.0, -1e3 * D + 75.0)
     ax_edge.set_xlabel(r"$\rho - b$ (nm)")
@@ -230,8 +234,7 @@ def plot_pressure(run_dir, summary, D, styles, axes=None, letters="ab"):
     x_line = np.concatenate([-np.geomspace(-EDGE_PRESSURE_NM[0], 1e-3, 200),
                              np.geomspace(1e-3, EDGE_PRESSURE_NM[1], 200)])
     for punch in ("fp", "fec"):
-        # Ring averages of the nodal contact forces; the pointwise penalty
-        # pressure jumps between cells with the cell-wise penalty stiffness
+        # Ring averages: the pointwise penalty pressure jumps with the cell-wise kappa
         profile = load_profile(run_dir, punch, D)
         r, p = profile["rho_ring_um"], profile["p_ring_MPa"]
         x = 1e3 * (r - b)
@@ -250,12 +253,12 @@ def plot_pressure(run_dir, summary, D, styles, axes=None, letters="ab"):
     ax.set_yscale("log")
     ax.set_xlabel(r"Radial distance $\rho$ ($\mu$m)")
     ax.set_ylabel(r"Contact pressure $-\sigma_{zz}$ (MPa)")
-    ax.legend(loc="upper left", bbox_to_anchor=(0.06, 1.0), title=rf"$D = {1e3 * D:g}$ nm")
+    ax.legend(loc="upper left", bbox_to_anchor=(0.06, 1.0), title=rf"{200 * D / (np.pi * b):.0f}\% strain")
     _panel(ax, letters[0])
-    for x_edge, text in ((0.0, r"$\rho = b$"), (1e3 * (a - b), r"$\rho = a$")):
+    for x_edge, text, ha in ((0.0, r"$\rho = b$", "right"), (1e3 * (a - b), r" $\rho = a$", "left")):
         ax_edge.axvline(x_edge, color="k", ls=":", alpha=0.5)
-        ax_edge.text(x_edge, 0.97, f" {text}", transform=ax_edge.get_xaxis_transform(),
-                     va="top", fontsize=0.7 * FONT_LABEL)
+        ax_edge.text(x_edge - (1.0 if ha == "right" else 0.0), 0.97, text, transform=ax_edge.get_xaxis_transform(),
+                     ha=ha, va="top", fontsize=FONT_NOTE, bbox=WHITE, zorder=10)   # rho = b 1 nm left, off the FP spike
     ax_edge.set_xlim(*EDGE_PRESSURE_NM)
     ax_edge.set_yscale("log")
     ax_edge.set_xlabel(r"$\rho - b$ (nm)")
@@ -282,7 +285,7 @@ def plot_load_depth(summary, styles):
         ax_err.plot(D, 100 * np.array([row["F_error_rel"] for row in rows]), **styles[punch]["fem"])
     ax.set_xlabel(r"Depth $D$ (nm)")
     ax.set_ylabel(r"Load $F$ (mN)")
-    ax.legend(loc="upper left", bbox_to_anchor=(0.06, 1.0))
+    ax.legend(loc="upper left", bbox_to_anchor=(0.09, 1.0))
     errors = 100 * np.array([row["F_error_rel"] for rows in summary["results"].values() for row in rows])
     ax_err.axhline(0.0, color="k", lw=1.75)
     ax_err.set_ylim(1.3 * min(errors.min(), 0.0), 1.3 * max(errors.max(), 0.0))
@@ -316,17 +319,14 @@ def plot_fec_vs_fp(summary, styles, axes=None, letters="ab"):
         ax.set_ylabel(labels[key])
         _mark_depths(ax, summary)
         _panel(ax, letter)
-    axes[0].legend(loc="upper left", bbox_to_anchor=(0.06, 1.0))
+    axes[0].legend(loc="upper left", bbox_to_anchor=(0.09, 1.0))
     if own:
         fig.tight_layout()
     return fig
 
 
 def plot_fem_vs_handbook(run_dir, summary, D, styles):
-    """
-    displacement_profile, contact_pressure and fec_vs_fp in one figure, (a) to (f): the
-    journal counts figures, not panels. The first two rows keep their 3:2 widths.
-    """
+    """displacement_profile, contact_pressure and fec_vs_fp as one six-panel figure."""
     fig = plt.figure(figsize=(WIDE["figsize"][0], 3 * WIDE["figsize"][1]))
     grid = fig.add_gridspec(3, 10)
     rows = [[fig.add_subplot(grid[i, :6]), fig.add_subplot(grid[i, 6:])] for i in (0, 1)]
@@ -344,6 +344,8 @@ def main(argv=None):
     D = profile_depth(summary, args.depth_nm)
     apply_style(use_tex=not args.no_tex)
     plt.rcParams["lines.linewidth"] = 2.1  # 1.75x the style default; lines print at ~0.25-0.35 scale
+    plt.rcParams.update({"legend.frameon": True, "legend.framealpha": 1.0, "legend.facecolor": "white",
+                         "legend.edgecolor": "none", "legend.fancybox": False})   # opaque legends over the grid
     if not args.no_tex:
         plt.rcParams["text.latex.preamble"] = r"\usepackage{bm}\renewcommand{\seriesdefault}{b}\boldmath"
     os.makedirs(args.out_dir, exist_ok=True)

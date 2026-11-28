@@ -1,15 +1,7 @@
 """
-Slices of the frustum_contact.py meshes: the y = 0 symmetry face (the x-z
-plane through the punch axis) of the mesh-refinement and flank-band series.
+y = 0 slices of the frustum_contact.py refinement and flank-band meshes (mesh_slices_edge, mesh_slices_zoom); faces cached in <out-dir>/mesh_slices/.
 
-  mesh_slices_edge   close-ups at the punch edge, no band vs the 12 nm band, h_min = 4, 2, 1 nm
-  mesh_slices_zoom   the 1 nm band mesh from the whole substrate down to the edge
-
-Each mesh is rebuilt with frustum_contact.build_mesh (L = 100 b, growth 0.3,
-as on Koa) and its face cached in <out-dir>/mesh_slices/<name>.npz; the 1 nm
-band mesh (3.7 M cells) takes about 8 min the first time.
-
-Run from the repo root:
+Usage (from the repo root):
     python scripts/figures/plot_mesh_slices.py [--out-dir figures_contact] [--rebuild]
 """
 import argparse
@@ -144,7 +136,7 @@ def zoom_sequence(faces, colors, name="band12_h1"):
         ax.set_ylabel(r"$z$ (nm)" if small else r"$z$ ($\mu$m)", fontsize=FONT_SMALL)
         ax.tick_params(labelsize=0.8 * FONT_SMALL)
     fig.suptitle(rf"{band_nm:g} nm strip of fine elements, $h_{{\min}} = {h_min:g}$ nm ({cells / 1e6:.2f} M cells): "
-                 rf"each blue box is the next window; dotted $\rho = b$, dashed $a$ at {1e3 * D_LIMIT:.1f} nm",
+                 rf"each blue box is the next window; dotted $\rho = b$, dashed $a$ at {200 * D_LIMIT / (np.pi * fc.B_FLAT):.0f}\% strain",
                  fontsize=FONT_SMALL)
     fig.tight_layout()
     return fig

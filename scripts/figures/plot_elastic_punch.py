@@ -1,21 +1,7 @@
 """
-The diamond punches of elastic_punch_contact.py against the rigid punches of
-frustum_contact.py on the same substrate mesh, at one depth D of the punch's
-top:
+Diamond punches (elastic_punch_contact.py) against rigid punches (frustum_contact.py) on the same substrate mesh: surface displacement and punch shortening at one depth, optionally with load against punch height.
 
-  elastic_punch_profiles  surface displacement u_z(rho) under each punch (a),
-                          and each diamond punch's shortening c(rho), the rise
-                          of its lower surface relative to its top, across the
-                          flat edge (b), against its shaft's shortening in
-                          uniaxial stress, F H / (pi E b R)
-  elastic_punch_with_height  the same, (a) and (b), with the load against punch
-                          height on steel as (c), for the paper (--height-table)
-
-In contact the substrate's surface follows the punch's, u_z = -(D - g - c),
-so the two panels split D into the substrate's indentation and the punch's
-shortening.
-
-Run from the repo root after both sweeps, e.g.
+Usage (from the repo root):
     python scripts/figures/plot_elastic_punch.py results_elastic_punch/band12_h8_g0.3 \\
         results_frustum_contact/band12_h8_g0.3 --out-dir figures_contact
 """
@@ -31,7 +17,10 @@ import numpy as np  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
-from plot_contact_figures import FONT_LABEL, WIDE, apply_style, get_colors, save_figure  # noqa: E402
+from plot_contact_figures import FONT_LABEL, WIDE, apply_style, get_colors, save_figure, scale_fonts  # noqa: E402
+
+FONT_SCALE = 1.25                       # this figure's text prints larger than the style's
+FONT_LABEL = FONT_SCALE * FONT_LABEL
 from plot_imperfections import draw_punch_height  # noqa: E402
 
 WHOLE_B = 2.0                     # panel (a): 0 <= rho <= 2 b
@@ -92,20 +81,20 @@ def draw_profiles(ax, ax_edge, el_dir, rg_dir, D, letters="ab"):
         if punch == "fec":
             edge = 1e3 * (row["contact_edge_um"] - b)
             ax_edge.axvline(edge, color=st[punch]["elastic"]["color"], ls="--", lw=2.62, alpha=0.8)
-            ax_edge.text(edge - 4.0, 0.5 * (1e3 * row["shortening_edge_um"] + 1e3 * row["shaft_uniaxial_um"]),
+            ax_edge.text(edge - 25.0, 1e3 * row["shortening_edge_um"] + 14.0,
                          f"FEC contact edge, {edge:.1f} nm", ha="right", va="center", fontsize=0.7 * FONT_LABEL,
                          color=INK)
 
     ax.axvline(b, color="k", ls=":", alpha=0.5)
     ax.set_xlim(0.0, WHOLE_B * b)
     ax.set_xlabel(r"Radial distance $\rho$ ($\mu$m)")
-    ax.set_ylabel(r"Surface displacement $u_z$ (nm)")
-    ax.legend(loc="lower right", title=f"Top displacement {1e3 * D:g} nm")
+    ax.set_ylabel(r"Displacement $u_z$ (nm)")
+    ax.legend(loc="upper left", bbox_to_anchor=(0.0, 0.9), title=rf"Top displacement at {200 * D / (np.pi * b):.0f}\% strain", alignment="left")
     ax.text(0.02, 0.97, f"({letters[0]})", transform=ax.transAxes, va="top", fontsize=FONT_LABEL)
     ax.grid(True, alpha=0.3)
 
     ax_edge.axvline(0.0, color="k", ls=":", alpha=0.5)
-    ax_edge.text(0.0, 0.42, r"$\rho = b$ ", transform=ax_edge.get_xaxis_transform(), ha="right", va="center",
+    ax_edge.text(-12.0, 0.47, r"$\rho = b$", transform=ax_edge.get_xaxis_transform(), ha="right", va="center",
                  fontsize=0.7 * FONT_LABEL, color=INK)
     ax_edge.set_xlim(*EDGE_NM)
     ax_edge.set_xlabel(r"$\rho - b$ (nm)")
@@ -123,17 +112,15 @@ def plot_profiles(el_dir, rg_dir, D):
 
 
 def plot_with_height(el_dir, rg_dir, D, height_table):
-    """
-    The profiles, (a) and (b), and the load against punch height on steel, (c), in one
-    figure for the paper: the journal counts figures, not panels.
-    """
+    """Profiles (a), (b) and load against punch height (c) in one figure (the journal counts figures, not panels)."""
     fig = plt.figure(figsize=(WIDE["figsize"][0], 2 * WIDE["figsize"][1]))
-    grid = fig.add_gridspec(2, 10)
-    ax, ax_edge = fig.add_subplot(grid[0, :6]), fig.add_subplot(grid[0, 6:])
-    ax_height = fig.add_subplot(grid[1, 2:8])
+    # Each row has its own grid, so the labels of (c) cannot squeeze (a) and (b) together
+    outer = fig.add_gridspec(2, 1, left=0.085, right=0.985, top=0.975, bottom=0.07, hspace=0.27)
+    top = outer[0].subgridspec(1, 2, width_ratios=[3, 2], wspace=0.30)
+    ax, ax_edge = fig.add_subplot(top[0, 0]), fig.add_subplot(top[0, 1])
+    ax_height = fig.add_subplot(outer[1].subgridspec(1, 10)[0, 2:8])
     draw_profiles(ax, ax_edge, el_dir, rg_dir, D, letters="ab")
     draw_punch_height(ax_height, height_table, letter="c")
-    fig.tight_layout()
     return fig
 
 
@@ -143,6 +130,7 @@ def main(argv=None):
     el = json.loads((el_dir / "simulation_parameters.json").read_text())
     D = 1e-3 * args.depth_nm if args.depth_nm is not None else max(r["D_um"] for r in el["results"]["fp"])
     apply_style(use_tex=not args.no_tex)
+    scale_fonts(FONT_SCALE)
     plt.rcParams["lines.linewidth"] = 2.1  # 1.75x the style default; lines print at ~0.25-0.35 scale
     out = Path(args.out_dir)
     out.mkdir(parents=True, exist_ok=True)

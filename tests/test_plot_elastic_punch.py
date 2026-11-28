@@ -1,8 +1,4 @@
-"""
-The elastic-punch figure for the paper (scripts/figures/plot_elastic_punch.py): the surface
-and the punch's shortening at one depth, (a) and (b), and the load against punch height, (c),
-in one figure, on a synthetic run laid out like elastic_punch_contact.py's output.
-"""
+"""scripts/figures/plot_elastic_punch.py on a synthetic elastic_punch_contact.py run."""
 import json
 import os
 import sys
@@ -68,7 +64,7 @@ def test_profiles_and_punch_height_share_one_figure(runs):
     assert _panel_letters(fig) == ["(a)", "(b)", "(c)"]
     height = fig.axes[2]
     assert height.get_xlabel() == r"Punch height $H/b$"
-    assert len(height.lines) == 3                      # FP and FEC at 1200 GPa, FP at 1140 GPa
+    assert len(height.lines) == 1                      # only the datasheet diamond (1140 GPa): its FP
     plt.close(fig)
 
 
@@ -85,6 +81,6 @@ def test_the_surface_panel_is_labelled_by_the_top_displacement(runs):
     el, rg, compliance = runs
     fig = pep.plot_with_height(el, rg, D, compliance)
     titles = [ax.get_legend().get_title().get_text() for ax in fig.axes if ax.get_legend() is not None]
-    assert "Top displacement 842.5 nm" in titles
+    assert r"Top displacement at 5\% strain" in titles
     assert not any(t.startswith("$D") for t in titles)
     plt.close(fig)

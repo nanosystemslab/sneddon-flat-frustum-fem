@@ -85,7 +85,9 @@ python -m pytest -q tests                 # the 2-rank MPI test runs on Koa (hpc
 The figure scripts use a personal styling module, `figure_style.style`, when
 the environment variable `FIGURE_STYLE_DIR` names the folder that contains
 it; otherwise they fall back to Matplotlib defaults and a small Paul Tol
-palette.
+palette. Text is set with LaTeX, so a TeX installation is needed;
+`plot_contact_figures.py`, `plot_elastic_punch.py` and
+`plot_imperfections.py` also take `--no-tex`.
 
 ## Reproducing the paper
 
@@ -94,10 +96,12 @@ Production runs went through `hpc/koa/` (see its README): each
 `results_koa/<name>/` (`frustum_contact.py`) or `results_imperfect/<name>/`
 (`imperfect_contact.py`). The paper's settings are growth G = 0.3, a 12 nm
 flank strip, L = 100 b, κ0 = 1e3, and depths up to 842.5 nm (5 % mean
-contact strain). The elastic punch and the rigid run it is compared with were
+contact strain). `manifest_quad.txt` checks the contact quadrature degree
+(`--contact-quad-degree`). The elastic punch and the rigid run it is compared with were
 run locally:
 
 ```bash
+mkdir -p figures_contact
 python elastic_punch_contact.py --hmin-nm 4 --growth 0.3 --band-nm 12 --out-dir results_elastic_punch/band12_h4_g0.3
 python frustum_contact.py --L-factor 100 --hmin-nm 4 --growth 0.3 --band-nm 12 --out-dir results_frustum_contact/band12_h4_g0.3
 python scripts/elastic_vs_rigid.py results_elastic_punch/band12_h4_g0.3 results_frustum_contact/band12_h4_g0.3 \
@@ -118,6 +122,7 @@ Then, from the repo root (outputs in `figures_contact/`):
 | Rounding and tilt tables | `python scripts/imperfection_results.py` |
 | Analytical statements | `python scripts/imperfection_tables.py \| tee figures_contact/imperfection_analytic.txt` |
 | Mesh slices (supplement) | `python scripts/figures/plot_mesh_slices.py` |
+| Punch and rounded-edge meshes | `python scripts/figures/plot_punch_mesh.py`, `python scripts/figures/plot_rounded_mesh.py` |
 | Mesh quality | `python scripts/mesh_quality.py` |
 
 The polycarbonate indentation comparison in the paper uses the FEM's tilted

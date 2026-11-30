@@ -1,7 +1,4 @@
-"""
-Elastic (diamond) FEC and FP punches on the substrate of frustum_contact.py,
-coupled through ring-averaged contact forces and shortening (Dirichlet-Neumann
-with Aitken relaxation). Units: um, uN, MPa.
+"""Elastic diamond FEC and FP punches coupled to the frustum_contact.py substrate. Units: um, uN, MPa.
 
 Usage: python elastic_punch_contact.py --hmin-nm 8 --growth 0.3 --band-nm 12 --out-dir results_elastic_punch/band12_h8
 """
@@ -79,11 +76,7 @@ def parse_args(argv=None):
 
 
 def build_punch_mesh(punch, H_factor, h_min, growth, comm, h_max_factor=0.05, algo3d=1, band=0.0):
-    """
-    Punch sector (cylinder or frustum, height H_factor * b), graded from the
-    edge ring like the substrate. h_max_factor * b caps the element size since
-    coarse facets on the curved wall add 0.02-0.07 % shortening at 0.05 b.
-    """
+    """Punch sector graded from the edge ring; h_max_factor * b caps elements (coarse wall facets add 0.02-0.07 % shortening at 0.05 b)."""
     assert punch in ("fp", "fec"), punch
     H = H_factor * B_FLAT
     gmsh.initialize()
@@ -121,7 +114,7 @@ def build_punch_mesh(punch, H_factor, h_min, growth, comm, h_max_factor=0.05, al
             gmsh.model.addPhysicalGroup(2, surfs, tag_id)
             gmsh.model.setPhysicalName(2, tag_id, names[tag_id])
 
-        # Distance to the flank segment of length band / sin(alpha); clamp written with Fabs for MathEval
+        # Distance to the flank segment (length band / sin(alpha)); clamp written with Fabs for MathEval
         rho = "Sqrt(x*x + y*y)"
         if punch == "fec" and band > 0.0:
             s, c, L = np.sin(ALPHA), np.cos(ALPHA), band / np.sin(ALPHA)
@@ -155,7 +148,6 @@ def punch_facet_counts(facet_tags, comm):
 
 @dataclass
 class PunchModel:
-    """Everything the elastic punch needs: spaces, forms, constraints, solver and its lower surface."""
     punch: str
     domain: object
     V: object
@@ -189,7 +181,7 @@ def setup_punch(domain, facet_tags, punch, E=E_PUNCH, nu=NU_PUNCH, degree=2, sol
     def sigma(w):
         return lmbda * ufl.tr(epsilon(w)) * ufl.Identity(3) + 2.0 * mu * epsilon(w)
 
-    # Solved in the rigid shaft's frame: u_z = 0 on the top, free to slide
+    # Rigid shaft frame: u_z = 0 on the top, free to slide
     top_z_dofs = fem.locate_dofs_topological(V.sub(2), fdim, facet_tags.find(TOP_TAG))
     bc_top = fem.dirichletbc(default_scalar_type(0.0), top_z_dofs, V.sub(2))
     bc_symx = fem.dirichletbc(default_scalar_type(0.0),
@@ -200,7 +192,7 @@ def setup_punch(domain, facet_tags, punch, E=E_PUNCH, nu=NU_PUNCH, degree=2, sol
                               V.sub(1))
     bcs = [bc_top, bc_symx, bc_symy]
 
-    # Projected nodal areas int phi_i |n_z| ds, since the contact pressure is per substrate area
+    # Projected nodal areas int phi_i |n_z| ds: the contact pressure is per substrate area
     ds = ufl.Measure("ds", domain=domain, subdomain_data=facet_tags)
     lower_tags = (FACE_TAG, FLANK_TAG) if punch == "fec" else (FACE_TAG,)
     d_lower = ds(FACE_TAG) + ds(FLANK_TAG) if punch == "fec" else ds(FACE_TAG)
@@ -263,10 +255,7 @@ def solve_punch(model):
 
 
 def surface_profile(model, nodes):
-    """
-    Ring-averaged shortening c_k, work conjugate to set_ring_forces
-    (sum_k F_k c_k = sum_i f_i u_i). Returns c_k and ring areas A_k.
-    """
+    """Ring-averaged shortening c_k, work conjugate to set_ring_forces; returns c_k and ring areas A_k."""
     comm = model.domain.comm
     nodes = np.asarray(nodes, dtype=float)
     u_z = model.uh.x.array[model.surface_dofs]
@@ -276,12 +265,7 @@ def surface_profile(model, nodes):
 
 
 def solve_coupled(substrate, punch, depth, nodes, rise=None, rtol=1e-8, max_it=30, aitken=True, log=None):
-    """
-    Dirichlet-Neumann coupling at top depth D until max|c_new - c| <= rtol max|c_new|,
-    with Aitken relaxation (Kuttler & Wall 2008, Comput. Mech. 43:61). The nodes
-    must reach past the contact edge. Returns solve_depth's results plus F_top,
-    rise and per-pass misfits.
-    """
+    """Dirichlet-Neumann coupling with Aitken relaxation (Kuttler & Wall 2008); nodes must reach past the contact edge."""
     nodes = np.asarray(nodes, dtype=float)
     c = np.zeros(len(nodes)) if rise is None else np.array(rise, dtype=float)
     omega, misfit_prev, history, newton = 1.0, None, [], 0
@@ -367,7 +351,7 @@ def main(argv=None):
     a_last = an.radius_from_depth(depths[-1], B_FLAT, ALPHA)
     r_far = max(B_FLAT + 0.05, a_last + 4.0 * (h_min + args.growth * (a_last - B_FLAT)))
     r_line, theta_line = fc.profile_radii(args.L_factor), np.radians(45.0)
-    edge_thetas = np.radians(np.arange(0.5, 90.0, 1.0))        # rays for the frustum's contact edge
+    edge_thetas = np.radians(np.arange(0.5, 90.0, 1.0))
     results, punch_mesh_info, num_dofs, start = {}, {}, None, None
     for punch in punches:
         log(f"\n=== {'Flat-ended cone (FEC)' if punch == 'fec' else 'Cylindrical flat punch (FP)'} ===")
@@ -392,7 +376,7 @@ def main(argv=None):
             fc.start_from(substrate, fp_uh, D_prev)
             rise = np.interp(nodes, fp_nodes, fp_rise)
             log("  First depth starts from the flat punch's solution")
-        R_top = B_FLAT if punch == "fp" else B_FLAT + H * np.tan(ALPHA)      # radius at the top
+        R_top = B_FLAT if punch == "fp" else B_FLAT + H * np.tan(ALPHA)
         rows = []
         for D in depths:
             if rise is not None:

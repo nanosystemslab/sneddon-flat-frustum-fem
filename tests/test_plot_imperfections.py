@@ -1,7 +1,4 @@
-"""
-Which tilted runs the tilt figure uses for the frustum's contact edge: h_min <= 8 nm
-(the ~11 nm flank strip is unresolved at 16 nm) and edge search version 2 only.
-"""
+"""Which tilted runs the tilt figure uses for the frustum's contact edge: h_min <= 8 nm and edge search v2 only."""
 import json
 import os
 import sys
@@ -45,7 +42,6 @@ def test_runs_from_the_old_edge_search_are_left_out(tmp_path):
 
 
 def test_edge_runs_take_a_frustum_only_rerun_from_its_edge_folder(tmp_path):
-    """tilt_*_edge supplies the frustum's rings; the old run's loads and areas stay in use."""
     _run(tmp_path, "tilt_1deg_h4", edge_search=None)
     _run(tmp_path, "tilt_1deg_h4_edge")
     _run(tmp_path, "tilt_0deg_h4_edge")
@@ -60,7 +56,6 @@ def test_edge_curves_are_labelled_by_tilt_and_mesh_size():
 
 
 def test_each_edge_run_has_the_aligned_ring_of_its_own_mesh_as_reference(tmp_path):
-    """Panel (c) uses the aligned ring on the same mesh, never from edge search version 1."""
     _run(tmp_path, "tilt_0deg_h4_edge")
     _run(tmp_path, "tilt_0deg_h8")
     _run(tmp_path, "tilt_0deg_h4", edge_search=None)

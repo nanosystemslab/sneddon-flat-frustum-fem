@@ -1,7 +1,4 @@
-"""
-Tests for the handbook frustum (FEC) and flat-punch (FP) solutions, against hand
-evaluation, the manuscript's Table 2, the cone and FP limits and Boussinesq's far field.
-"""
+"""Tests for the handbook frustum (FEC) and flat-punch (FP) solutions."""
 
 import numpy as np
 import pytest
@@ -189,12 +186,9 @@ def test_ring_averages_add_up_to_the_frustum_load():
     assert p[-1] == pytest.approx(0.0, abs=1e-6 * p[0])     # its hat is mostly outside the contact
 
 
-# Flat-punch criterion in xi = D tan(alpha) / b
-
 @pytest.mark.parametrize("b, alpha_deg", [(B, 30.0), (50.0, 72.0), (1.0, 10.0)])
 @pytest.mark.parametrize("x", [1.001, 1.1, 2.0, 20.0])
 def test_xi_and_load_ratio_hold_for_any_probe(b, alpha_deg, x):
-    # The handbook's own depth and load, at very different probes, must give the xi-only forms
     alpha = np.radians(alpha_deg)
     a = x * b
     d = an.depth_from_radius(a, b, alpha)
@@ -244,13 +238,10 @@ def test_radius_ratio_from_xi_inverts_xi():
 
 @pytest.mark.parametrize("strain", [0.01, 0.05])
 def test_half_angle_at_xi_gives_that_excess_on_the_full_solution(strain):
-    # At the half-angle returned, the FP's strain-limit depth must give a load excess of 1 %
     alpha = an.half_angle_at_xi(an.xi_at_excess("load", 0.01), strain)
     d = an.small_strain_depth(B, strain)
     assert an.solution_at_depth(d, B, alpha, E, NU)["F_ratio_minus_1"] == pytest.approx(0.01, rel=1e-8)
 
-
-# Rounded edge: land, tangent arc, flank (vertical wall for the FP); b is the sharp-corner radius
 
 @pytest.mark.parametrize("alpha", [0.0, ALPHA])
 def test_rounded_profile_starts_flat_and_ends_on_the_flank(alpha):
@@ -374,8 +365,6 @@ def test_rounded_peak_pressure_lies_inside_the_contact_and_above_the_centre():
     assert p_peak > an.rounded_pressure(np.array([0.0]), a, B, 0.0, rho, E_STAR)[0]
 
 
-# Tilted flat punch in full contact, depth d at the face centre
-
 def test_tilted_fp_pressure_integrates_to_the_untilted_load_and_the_moment():
     d, theta = 0.8425, np.radians(1.0)
     t, wt = np.polynomial.legendre.leggauss(120)
@@ -427,8 +416,6 @@ def test_tilted_flank_width_reduces_to_the_untilted_flank_and_is_wider_on_the_le
     assert (an.tilted_flank_width(0.0, d, theta, B, ALPHA) > untilted
             > an.tilted_flank_width(np.pi, d, theta, B, ALPHA) > 0.0)
 
-
-# Radial displacement left out of the contact law (Harding & Sneddon 1945)
 
 def test_radial_edge_displacement_at_the_strain_limit():
     assert an.radial_edge_displacement(0.8425, 0.28) == pytest.approx(-0.1639, abs=5e-5)

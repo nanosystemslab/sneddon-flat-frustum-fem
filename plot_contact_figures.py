@@ -1,8 +1,6 @@
-"""
-Figures of one frustum_contact.py run against the handbook: displacement
-profile, contact pressure, load-depth, FEC vs FP, and the combined paper figure.
+"""Figures of one frustum_contact.py run against the handbook.
 
-Usage: python plot_contact_figures.py results_koa/mesh_h1_g0.3 --out-dir figures_contact
+Usage: python plot_contact_figures.py results_koa/band12_h1_g0.3 --out-dir figures_contact   (the paper figures)
 """
 
 import argparse
@@ -17,7 +15,7 @@ import matplotlib.pyplot as plt
 
 import frustum_analytical as an
 
-# Optional figure_style module (FIGURE_STYLE_DIR = its parent folder); else matplotlib defaults
+# Optional figure style: set FIGURE_STYLE_DIR to its parent folder.
 try:
     if os.environ.get("FIGURE_STYLE_DIR"):
         sys.path.append(os.environ["FIGURE_STYLE_DIR"])
@@ -38,7 +36,7 @@ except ImportError:
         if close:
             plt.close(fig)
 
-FONT_NOTE = 0.95 * FONT_LABEL   # labels drawn on the plots (were 0.7x, too small in print)
+FONT_NOTE = 0.95 * FONT_LABEL   # labels drawn on the plots (0.7x was too small in print)
 WHITE = dict(facecolor="white", edgecolor="none", pad=1.5)   # opaque backing, so text never sits on a line
 _base_apply_style = apply_style
 
@@ -52,7 +50,6 @@ def apply_style(use_tex=True):
 
 
 def scale_fonts(factor):
-    """Multiply the style's font sizes by factor."""
     for key in ("font.size", "axes.labelsize", "axes.titlesize", "xtick.labelsize", "ytick.labelsize", "legend.fontsize"):
         if isinstance(plt.rcParams[key], (int, float)):
             plt.rcParams[key] = factor * plt.rcParams[key]
@@ -94,17 +91,12 @@ def profile_depth(summary, depth_nm):
 
 
 def load_profile(run_dir, punch, D_um):
-    """Surface profiles of one punch at depth D_um, as frustum_contact.py saved them."""
     with np.load(os.path.join(run_dir, f"profile_{punch}_D{1e3 * D_um:g}nm.npz")) as data:
         return {key: data[key] for key in data.files}
 
 
 def compare_punches(summary):
-    """
-    FEC/FP load ratio and area change per depth, FEM and handbook. Without a
-    measured contact edge the FEM area change is the difference of the two
-    areas on the same mesh, so the rim loss cancels.
-    """
+    """FEC/FP load ratio and area change per depth, FEM and handbook; without a measured edge the rim loss cancels in the area difference."""
     b = summary["geometry"]["b_um"]
     fp, fec = summary["results"]["fp"], summary["results"]["fec"]
 
@@ -194,14 +186,14 @@ def plot_displacement(run_dir, summary, D, styles, axes=None, letters="ab"):
         edge = np.nonzero((x >= x_line[0]) & (x <= x_line[-1]))[0]
         grid = EDGE_MARKER_NM * np.arange(np.ceil(x[edge].min() / EDGE_MARKER_NM),
                                           np.floor(x[edge].max() / EDGE_MARKER_NM) + 1)
-        edge = edge[np.unique(np.abs(x[edge][None, :] - grid[:, None]).argmin(axis=1))]   # nearest to each
+        edge = edge[np.unique(np.abs(x[edge][None, :] - grid[:, None]).argmin(axis=1))]
         ax.plot(r_line, -1e3 * analytical_displacement(punch, r_line, D, b, alpha), **styles[punch]["analytical"])
         ax.plot(r[whole], uz[whole], **styles[punch]["fem"])
         ax_edge.plot(x_line, -1e3 * analytical_displacement(punch, b + 1e-3 * x_line, D, b, alpha),
                      **styles[punch]["analytical"])
         ax_edge.plot(x[edge], uz[edge], **styles[punch]["fem"])
     ax_edge.plot(x_line, -1e3 * (D - an.profile(b + 1e-3 * x_line, b, alpha)), color="0.45", lw=2.62, zorder=0)
-    ax_edge.annotate("Frustum\nsurface", (30.0, -1e3 * D + 30.0 / np.tan(alpha)), xytext=(23.0, -1e3 * D + 55.0),
+    ax_edge.annotate("Flank\nsurface", (30.0, -1e3 * D + 30.0 / np.tan(alpha)), xytext=(23.0, -1e3 * D + 55.0),
                      ha="right", va="center", fontsize=FONT_NOTE, color="0.3", bbox=WHITE, zorder=10,
                      arrowprops=dict(arrowstyle="-", color="0.45"))
 
@@ -213,8 +205,8 @@ def plot_displacement(run_dir, summary, D, styles, axes=None, letters="ab"):
     _panel(ax, letters[0])
     for x_edge, text, y, va, ha in ((0.0, r"$\rho = b$ ", 0.94, "top", "right"),
                                     (1e3 * (a - b), rf"  $a - b = {1e3 * (a - b):.1f}$ nm", 0.06, "bottom", "left")):
-        ax_edge.axvline(x_edge, color="k", ls=":", alpha=0.5)          # a - b sits below the curves, clear of the
-        ax_edge.text(x_edge, y, text, transform=ax_edge.get_xaxis_transform(),   # frustum line at the top
+        ax_edge.axvline(x_edge, color="k", ls=":", alpha=0.5)          # a - b below the curves, clear of the frustum line
+        ax_edge.text(x_edge, y, text, transform=ax_edge.get_xaxis_transform(),
                      ha=ha, va=va, fontsize=FONT_NOTE, bbox=WHITE, zorder=10)
     ax_edge.set_xlim(*EDGE_DISPLACEMENT_NM)
     ax_edge.set_ylim(-1e3 * D - 8.0, -1e3 * D + 75.0)

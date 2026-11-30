@@ -15,8 +15,11 @@ configuration per line.
 | `manifest_domain.txt` | domain size L = 25–400 b |
 | `manifest_penalty.txt` | penalty kappa0 = 1e2, 1e4 |
 | `manifest_quad.txt` | contact quadrature degree 4, 6, 8 at h_min = 8 nm |
-| `manifest_edge.txt` | refinement round 2: h2 and h1 rerun with ring-averaged pressures and the measured frustum edge, plus h0.5 (40 ranks, 180 GB) |
+| `manifest_edge.txt` | refinement round 2: h2 and h1 rerun with ring-averaged pressures and the measured frustum edge (the h0.5 line was not run) |
 | `manifest_band.txt` | flank band: element size from the strip b < r < b + 12 nm, h_min = 4, 2, 1 nm (h1: 40 ranks, 180 GB) |
+| `manifest_angle.txt` | the frustum at cone half-angles of 52° and 72° (Table S2d and Table 1) |
+| `run_elastic_punch.slurm` | array job for `elastic_punch_contact.py`, results in `results_elastic_punch/<name>/` |
+| `manifest_elastic_datasheet.txt` | the elastic punch with the datasheet diamond (1140 GPa, ν = 0.07), on steel and on a 3 GPa substrate |
 | `run_imperfect_contact.slurm` | array job for `imperfect_contact.py`: rounded edge and tilt, results in `results_imperfect/<name>/` |
 | `manifest_imperfect_small.txt` | rounded edge and tilt on the coarser meshes (10 ranks, 48 GB) |
 | `manifest_imperfect.txt` | the same at h_min down to 4 nm (20 ranks, 100 GB) |

@@ -1,9 +1,7 @@
-"""
-contact_edge_search on a piecewise-linear penetration field (no mesh), including a
-flank contact strip narrower than the coarse step, past a gap at the corner.
-"""
+"""contact_edge_search on a piecewise-linear penetration field, with a flank strip narrower than the coarse step."""
 import numpy as np
 import pytest
+pytest.importorskip("dolfinx")  # FEM test: needs FEniCSx (README, Dependencies)
 
 import frustum_contact as fc
 

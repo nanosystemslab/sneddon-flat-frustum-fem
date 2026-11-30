@@ -82,7 +82,7 @@ def test_frustum_area_change_comes_from_its_measured_contact_edge():
 
 
 def test_pressure_figure_shows_the_ring_averages(run_dir):
-    # Not the pointwise penalty pressure, which jumps between neighbouring cells
+    # Not the pointwise penalty pressure, which jumps between neighboring cells
     summary = pcf.load_summary(run_dir)
     fig = pcf.plot_pressure(run_dir, summary, 0.8425, pcf.series_styles())
     for punch, label in (("fp", "FP FEM"), ("fec", "FEC FEM")):

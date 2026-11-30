@@ -1,10 +1,6 @@
-"""
-Handbook solutions for a rigid truncated cone (FEC) and flat punch (FP) on an
-elastic half-space: Popov, Hess & Willert, Handbook of Contact Mechanics (2019),
-Sects. 2.3 (MDR), 2.5.1 (FP) and 2.5.9 (truncated cone, Ejike 1969).
+"""Handbook solutions for a rigid truncated cone (FEC) and flat punch (FP): Popov, Hess & Willert (2019), Sects. 2.3, 2.5.1, 2.5.9.
 
-alpha is the half-angle from the indenter axis (handbook tan(theta) = cot(alpha));
-d, F, p positive in compression, w downward. Any consistent units.
+alpha is the half-angle from the indenter axis; d, F, p positive in compression, w downward. Any consistent units.
 """
 
 import numpy as np
@@ -62,10 +58,7 @@ def small_strain_depth(b, strain=SMALL_STRAIN_LIMIT):
 
 
 def pressure(r, a, b, alpha, E_star):
-    """
-    Eq. (2.75): contact pressure at contact radius a. cosh substitutions remove
-    the endpoint singularities; p(b) = inf (log singular).
-    """
+    """Eq. (2.75): contact pressure; cosh substitutions remove the endpoint singularities, p(b) = inf."""
     r_arr = np.atleast_1d(np.asarray(r, dtype=float))
     pref = E_star / (np.pi * np.tan(alpha))
     out = np.zeros_like(r_arr)
@@ -188,9 +181,7 @@ def fp_surface_displacement(r, d, b):
     return np.where(r <= b, d, w_out)
 
 
-# Rounded edge by the MDR (handbook Sect. 2.3): land r <= r1, arc of radius rho, then
-# flank (alpha = 0: vertical wall). b stays the sharp-corner radius. The exact arc is
-# used, not the handbook's parabola (Sect. 2.5.14).
+# Rounded edge by the MDR (Sect. 2.3), exact arc rather than the Sect. 2.5.14 parabola; b is the sharp-corner radius
 
 def rounded_arc_limits(b, alpha, rho):
     """Radii where the arc starts on the land and ends on the flank (r2 = b for the flat punch)."""
@@ -324,8 +315,7 @@ def rounded_peak_pressure(a, b, alpha, rho, E_star):
     return float(res.x), float(-res.fun)
 
 
-# Tilted flat punch in full contact (depth d at the face centre, leading edge at phi = 0):
-# superposition of the flat and rotated punch, so the load does not see the tilt
+# Tilted flat punch in full contact (depth d at the face center, leading edge at phi = 0); the load does not see the tilt
 
 def tilted_fp_pressure(r, phi, d, theta, b, E_star):
     """p = (E*/pi) (d + 2 r tan(theta) cos(phi)) / sqrt(b^2 - r^2); negative means this contact cannot hold."""
@@ -333,22 +323,22 @@ def tilted_fp_pressure(r, phi, d, theta, b, E_star):
 
 
 def tilted_fp_moment(theta, b, E_star):
-    """Moment holding the tilt, about the face centre: M = (4/3) E* b^3 tan(theta)."""
+    """Moment holding the tilt, about the face center: M = (4/3) E* b^3 tan(theta)."""
     return 4.0 / 3.0 * E_star * b**3 * np.tan(theta)
 
 
 def tilted_fp_liftoff_depth(theta, b):
-    """Centre depth below which the trailing edge lifts off: d = 2 b tan(theta)."""
+    """Center depth below which the trailing edge lifts off: d = 2 b tan(theta)."""
     return 2.0 * b * np.tan(theta)
 
 
 def tilted_fp_liftoff_angle(d, b):
-    """Tilt at which the trailing edge lifts off at centre depth d."""
+    """Tilt at which the trailing edge lifts off at center depth d."""
     return np.arctan(d / (2.0 * b))
 
 
 def first_contact_offset(theta, b, alpha=0.0, rho=0.0):
-    """Face-centre height at first touch: r1 sin(theta) + rho (1 - cos(theta))."""
+    """Face-center height at first touch: r1 sin(theta) + rho (1 - cos(theta))."""
     r1, _ = rounded_arc_limits(b, alpha, rho)
     return r1 * np.sin(theta) + rho * (1.0 - np.cos(theta))
 
@@ -372,10 +362,7 @@ def radial_load_excess(d, b, nu):
 
 
 def ring_average(p, nodes, n=48):
-    """
-    Hat-weighted ring averages p_k = int p N_k r dr / int N_k r dr (as the FEM's
-    ring_pressure). Cosine-clustered Gauss points handle the r = b singularity.
-    """
+    """Hat-weighted ring averages p_k = int p N_k r dr / int N_k r dr, as the FEM's ring_pressure."""
     nodes = np.asarray(nodes, dtype=float)
     x, w = np.polynomial.legendre.leggauss(n)
     t = 0.5 * (x + 1.0)

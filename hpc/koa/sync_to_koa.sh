@@ -3,7 +3,7 @@
 set -euo pipefail
 KOA="${KOA:-koa}"
 KOA_DEST="${KOA_DEST:-sneddon-flat-frustum-fem}"
-LOCAL="$(cd "$(dirname "$0")/../.." && pwd)"     # repo root
+LOCAL="$(cd "$(dirname "$0")/../.." && pwd)"
 # .git/info/exclude files stay off Koa too.
 LOCAL_ONLY=()
 [ -f "$LOCAL/.git/info/exclude" ] && LOCAL_ONLY=(--exclude-from="$LOCAL/.git/info/exclude")

@@ -5,6 +5,7 @@ import sys
 import matplotlib.pyplot as plt
 import numpy as np
 import pytest
+pytest.importorskip("dolfinx")  # FEM test: needs FEniCSx (README, Dependencies)
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts", "figures"))
 import plot_mesh_slices as pms  # noqa: E402

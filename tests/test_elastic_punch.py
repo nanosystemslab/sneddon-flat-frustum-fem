@@ -1,10 +1,8 @@
-"""
-Tests for elastic_punch_contact.py's punch mesh and ring-force solve on coarse sector meshes,
-against exact geometry, uniaxial compression and equilibrium.
-"""
+"""Tests for elastic_punch_contact.py's punch mesh and ring-force solve on coarse sector meshes."""
 
 import numpy as np
 import pytest
+pytest.importorskip("dolfinx")  # FEM test: needs FEniCSx (README, Dependencies)
 from mpi4py import MPI
 
 import elastic_punch_contact as ep
@@ -80,7 +78,6 @@ def test_punch_face_is_a_quarter_disk(punch_mesh):
 
 
 def _median_flank_element_size(domain, facet_tags, r_lo, r_hi):
-    """Median edge length of the flank facets with centroids over r_lo < r < r_hi."""
     from dolfinx.mesh import entities_to_geometry
     facets = facet_tags.find(ep.FLANK_TAG)
     xyz = domain.geometry.x[entities_to_geometry(domain, domain.topology.dim - 1, facets)]
@@ -150,7 +147,7 @@ def _handbook_ring_forces(model, nodes, D=4.8):
 def test_top_carries_the_ring_forces(fec_punch):
     nodes = fc.ring_nodes(H_MIN, GROWTH, r_out=B + BAND, band=BAND)
     forces = _handbook_ring_forces(fec_punch, nodes)
-    assert np.count_nonzero(forces[nodes > B]) >= 2              # some load on the flank
+    assert np.count_nonzero(forces[nodes > B]) >= 2
     ep.set_ring_forces(fec_punch, nodes, forces)
     assert fec_punch.load.sum() == pytest.approx(np.sum(forces), rel=1e-12)
     res = ep.solve_punch(fec_punch)

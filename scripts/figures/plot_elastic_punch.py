@@ -1,9 +1,7 @@
-"""
-Diamond punches (elastic_punch_contact.py) against rigid punches (frustum_contact.py) on the same substrate mesh: surface displacement and punch shortening at one depth, optionally with load against punch height.
+"""Diamond punches against rigid punches on the same substrate mesh: surface displacement and shortening at one depth.
 
-Usage (from the repo root):
-    python scripts/figures/plot_elastic_punch.py results_elastic_punch/band12_h8_g0.3 \\
-        results_frustum_contact/band12_h8_g0.3 --out-dir figures_contact
+Usage: python scripts/figures/plot_elastic_punch.py results_elastic_punch/band12_h4_g0.3_dia1140 results_frustum_contact/band12_h4_g0.3 \
+    --height-table figures_contact/punch_height_compliance.txt --out-dir figures_contact   (Fig. 4)
 """
 import argparse
 import json
@@ -63,7 +61,7 @@ def draw_profiles(ax, ax_edge, el_dir, rg_dir, D, letters="ab"):
         pe = np.load(el_dir / f"profile_{punch}_D{1e3 * D:g}nm.npz")
         pr = np.load(rg_dir / f"profile_{punch}_D{1e3 * D:g}nm.npz")
 
-        # (a) The surface under each punch; the elastic samples thinned to about MARKERS across the panel
+        # (a) elastic samples thinned to about MARKERS across the panel
         whole = pr["r_um"] <= WHOLE_B * b
         ax.plot(pr["r_um"][whole], -1e3 * pr["w_um"][whole], **st[punch]["rigid"])
         r, w = pe["r_um"], pe["w_um"]
@@ -71,7 +69,7 @@ def draw_profiles(ax, ax_edge, el_dir, rg_dir, D, letters="ab"):
         pick = np.unique(np.abs(r[None, :] - grid[:, None]).argmin(axis=1))
         ax.plot(r[pick], -1e3 * w[pick], **st[punch]["elastic"])
 
-        # (b) The punch's shortening at the ring nodes (linear between them, as the substrate sees it)
+        # (b) shortening at the ring nodes, linear between them as the substrate sees it
         x = 1e3 * (pe["rho_ring_um"] - b)
         keep = (x >= EDGE_NM[0] - 200.0) & (x <= EDGE_NM[1] + 30.0)
         ax_edge.plot(x[keep], 1e3 * pe["rise_um"][keep], lw=2.62, **{**st[punch]["elastic"], "ls": "-"})
@@ -120,7 +118,7 @@ def plot_with_height(el_dir, rg_dir, D, height_table):
     ax, ax_edge = fig.add_subplot(top[0, 0]), fig.add_subplot(top[0, 1])
     ax_height = fig.add_subplot(outer[1].subgridspec(1, 10)[0, 2:8])
     draw_profiles(ax, ax_edge, el_dir, rg_dir, D, letters="ab")
-    draw_punch_height(ax_height, height_table, letter="c")
+    draw_punch_height(ax_height, height_table, letter="c", legend_fs=plt.rcParams["legend.fontsize"], letter_fs=FONT_LABEL)
     return fig
 
 

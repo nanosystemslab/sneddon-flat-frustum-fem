@@ -2,6 +2,7 @@
 
 import numpy as np
 import pytest
+pytest.importorskip("dolfinx")  # FEM test: needs FEniCSx (README, Dependencies)
 
 import elastic_punch_contact as ep
 import frustum_contact as fc

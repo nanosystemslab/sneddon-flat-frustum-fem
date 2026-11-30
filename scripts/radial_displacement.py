@@ -1,8 +1,6 @@
-"""
-Substrate radial displacement around the punch edge at D = 842.5 nm, flat punch
-and frustum, against the half-space u_r(b) = -(1 - 2 nu) D / (pi (1 - nu)).
+"""Substrate radial displacement at the punch edge at D = 842.5 nm against the half-space u_r(b) = -(1 - 2 nu) D / (pi (1 - nu)).
 
-Usage (from the repo root): python scripts/radial_displacement.py
+Usage: python scripts/radial_displacement.py
 """
 import sys
 from pathlib import Path

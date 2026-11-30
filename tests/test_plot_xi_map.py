@@ -1,7 +1,4 @@
-"""
-The Shore A row of the xi map (plot_xi_map.py) against Briscoe & Sebastian (1993):
-shank contact at h1 = 1.7576 mm, hardness 30 (scale 100 at no travel, 0 at 2.5 mm).
-"""
+"""The Shore A row of the xi map against Briscoe & Sebastian (1993): shank contact at h1 = 1.7576 mm, hardness 30."""
 import os
 import sys
 

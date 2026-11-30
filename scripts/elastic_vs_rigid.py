@@ -1,10 +1,6 @@
-"""
-Elastic diamond punches (elastic_punch_contact.py) against rigid punches (frustum_contact.py) on the same
-substrate mesh: load, reduced-modulus and reciprocity estimates, shortening, series compliance and contact edge.
+"""Elastic diamond punches (elastic_punch_contact.py) against rigid ones (frustum_contact.py) on the same substrate mesh.
 
-Usage (from the repo root):
-    python scripts/elastic_vs_rigid.py results_elastic_punch/band12_h8_g0.3 results_frustum_contact/band12_h8_g0.3 \
-        | tee figures_contact/elastic_vs_rigid_h8.txt
+Usage: python scripts/elastic_vs_rigid.py results_elastic_punch/band12_h4_g0.3_dia1140 results_frustum_contact/band12_h4_g0.3
 """
 import json
 import sys

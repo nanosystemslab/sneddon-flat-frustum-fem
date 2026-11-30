@@ -1,8 +1,4 @@
-"""
-Tests for frustum_contact.py on a small coarse sector mesh, against the handbook, exact
-geometry and equilibrium. Frustum tests at 4.8 um (past the strain limit) make the flank
-contact span several coarse elements.
-"""
+"""Tests for frustum_contact.py on a coarse sector mesh; the frustum at 4.8 um so its flank contact spans several elements."""
 
 import json
 import os
@@ -12,6 +8,7 @@ import sys
 
 import numpy as np
 import pytest
+pytest.importorskip("dolfinx")  # FEM test: needs FEniCSx (README, Dependencies)
 from mpi4py import MPI
 
 import frustum_analytical as an
@@ -72,7 +69,6 @@ def test_boundary_facets_are_classified_by_position(mesh):
 
 
 def _median_surface_element_size(domain, facet_tags, r_lo, r_hi):
-    """Median edge length of the top-surface facets with centroids at r_lo < r < r_hi."""
     from dolfinx.mesh import entities_to_geometry
     facets = facet_tags.find(fc.TOP_OUTER_TAG)
     xyz = domain.geometry.x[entities_to_geometry(domain, domain.topology.dim - 1, facets)]
@@ -461,7 +457,7 @@ def test_script_sweeps_up_to_the_small_strain_limit_by_default(tmp_path):
     fc.main(["--L-factor", str(L_FACTOR), "--hmin-nm", "100", "--growth", str(GROWTH),
              "--solver", "mumps", "--out-dir", str(out)])
     summary = json.loads((out / "simulation_parameters.json").read_text())
-    assert summary["mesh"]["band_um"] == 0.0                    # no flank band unless asked for
+    assert summary["mesh"]["band_um"] == 0.0
     for punch in ("fp", "fec"):
         rows = summary["results"][punch]
         assert [round(1e3 * row["D_um"], 6) for row in rows] == [100, 200, 300, 400, 500, 600, 700, 800, 842.5]

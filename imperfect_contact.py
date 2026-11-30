@@ -1,7 +1,5 @@
-"""
-Rigid flat punch and frustum with a rounded edge and/or tilted face, using the
-mesh, contact law and solver of frustum_contact.py (half model for a tilt).
-D is the face-centre depth (may be negative when tilted); h = D + first-contact offset.
+"""Rigid FP and FEC with a rounded edge and/or tilted face on the frustum_contact.py model (half model for a tilt).
+D is the face-center depth (may be negative when tilted); h = D + first-contact offset.
 
 Usage:
     python imperfect_contact.py --rounding-nm 100 --hmin-nm 8 --growth 0.3 --band-nm 24 --band-inner-nm 100

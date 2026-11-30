@@ -1,7 +1,5 @@
-"""
-Diamond punch series compliance C against height, with F = F_rigid (D - C F).
-Loads the punch with the rigid flat punch's pressure instead of a coupled solve
-(C within 0.1 % (FEC) and 2.7 % (FP) of the coupled runs at H = 2 b).
+"""Diamond punch series compliance C against height, F = F_rigid (D - C F), loaded with the rigid flat-punch pressure.
+C is within 0.1 % (FEC) and 3.1 % (FP) of the coupled runs at H = 2 b (datasheet diamond, h_min = 4 nm).
 
 Usage: python punch_height_compliance.py --out figures_contact/punch_height_compliance.txt
 """

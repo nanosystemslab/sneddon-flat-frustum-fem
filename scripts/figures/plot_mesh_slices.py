@@ -1,8 +1,6 @@
-"""
-y = 0 slices of the frustum_contact.py refinement and flank-band meshes (mesh_slices_edge, mesh_slices_zoom); faces cached in <out-dir>/mesh_slices/.
+"""y = 0 slices of the frustum_contact.py refinement and flank-band meshes; faces cached in <out-dir>/mesh_slices/.
 
-Usage (from the repo root):
-    python scripts/figures/plot_mesh_slices.py [--out-dir figures_contact] [--rebuild]
+Usage: python scripts/figures/plot_mesh_slices.py [--out-dir figures_contact] [--rebuild]
 """
 import argparse
 import sys
@@ -14,6 +12,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 from matplotlib.collections import PolyCollection  # noqa: E402
 from matplotlib.patches import Rectangle  # noqa: E402
+from matplotlib.ticker import MaxNLocator  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
@@ -116,7 +115,7 @@ def zoom_sequence(faces, colors, name="band12_h1"):
     b, L = fc.B_FLAT, L_FACTOR * fc.B_FLAT
     sizes_um = [L, 100.0, 10.0, 1.0, 0.1, 0.025]
     titles = [rf"whole substrate, {L:.0f} $\mu$m", r"100 $\mu$m", r"10 $\mu$m", r"1 $\mu$m", "100 nm", "25 nm"]
-    fig, axes = plt.subplots(2, 3, figsize=(19, 13.5))
+    fig, axes = plt.subplots(2, 3, figsize=(14, 10.2))   # text prints at about 6.5 pt at 0.95 of the text width
     for i, (ax, S, title) in enumerate(zip(axes.flat, sizes_um, titles)):
         x0 = max(0.0, b - 0.5 * S)
         small = S < 0.5
@@ -134,8 +133,9 @@ def zoom_sequence(faces, colors, name="band12_h1"):
         ax.set_title(title, fontsize=FONT_SMALL)
         ax.set_xlabel(r"$\rho - b$ (nm)" if small else r"$\rho$ ($\mu$m)", fontsize=FONT_SMALL)
         ax.set_ylabel(r"$z$ (nm)" if small else r"$z$ ($\mu$m)", fontsize=FONT_SMALL)
-        ax.tick_params(labelsize=0.8 * FONT_SMALL)
-    fig.suptitle(rf"{band_nm:g} nm strip of fine elements, $h_{{\min}} = {h_min:g}$ nm ({cells / 1e6:.2f} M cells): "
+        ax.tick_params(labelsize=FONT_SMALL)
+        ax.xaxis.set_major_locator(MaxNLocator(nbins=4, steps=[1, 2, 5, 10]))   # round ticks, clear of the corner
+    fig.suptitle(rf"{band_nm:g} nm strip of fine elements, $h_{{\min}} = {h_min:g}$ nm ({cells / 1e6:.2f} M cells)" "\n"
                  rf"each blue box is the next window; dotted $\rho = b$, dashed $a$ at {200 * D_LIMIT / (np.pi * fc.B_FLAT):.0f}\% strain",
                  fontsize=FONT_SMALL)
     fig.tight_layout()

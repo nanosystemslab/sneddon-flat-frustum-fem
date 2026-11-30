@@ -1,7 +1,6 @@
-"""
-Recompute the rigid-punch FEM numbers quoted in the manuscript and flag any not found in the text.
+"""Recompute the rigid-punch FEM numbers quoted in the manuscript and flag any not found in the text.
 
-Usage (from the repo root): python scripts/manuscript_numbers.py path/to/manuscript.tex
+Usage: python scripts/manuscript_numbers.py path/to/manuscript.tex
 """
 import json
 import sys

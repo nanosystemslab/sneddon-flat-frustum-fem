@@ -1,5 +1,4 @@
-"""
-Progress of the tilted and composite runs read from their newest Koa logs in logs/koa/, finished or not.
+"""Progress of the tilted and composite runs from their newest Koa logs in logs/koa/, finished or not.
 
 Usage: python scripts/imperfect_progress.py
 """

@@ -1,8 +1,6 @@
-"""
-The flat-punch criterion along xi = D tan(alpha) / b from the analytical model of Popov et al., with published tests on the same axis (xi_map.pdf/png, xi_map.txt).
+"""The flat-punch criterion along xi = D tan(alpha) / b, with published tests on the same axis.
 
-Usage (from the repo root):
-    python scripts/figures/plot_xi_map.py [--out-dir figures_contact] [--no-tex]
+Usage: python scripts/figures/plot_xi_map.py [--out-dir figures_contact] [--no-tex]
 """
 import argparse
 import sys
@@ -33,9 +31,7 @@ def xi_of(depth, b, alpha_deg):
     return depth * np.tan(np.radians(alpha_deg)) / b
 
 
-# Shore A durometer tip, nominal (Briscoe & Sebastian 1993, Fig. 1): face radius b, shank
-# radius c, half-angle (mm, deg); the hardness scale is linear in the indenter's travel,
-# 100 at first contact and 0 at TRAVEL (their Eq. 2), presser foot not included.
+# Shore A tip, nominal (Briscoe & Sebastian 1993, Fig. 1, Eq. 2): b, shank c (mm), half-angle (deg); hardness 100 at contact, 0 at TRAVEL
 SHORE_A = dict(b=0.395, c=0.625, half_angle=17.5, travel=2.5)
 
 
@@ -49,18 +45,13 @@ def shore_a_hardness(depth):
     return 100.0 * (SHORE_A["travel"] - depth) / SHORE_A["travel"]
 
 
-# Published ranges of xi, derived here from what each paper prints (same units within a row).
-#   Herbert 2008, 2009: 103 um punch, "truncated 60 deg diamond cone" (2009), reference of the
-#     60 deg not stated; 3 um adopted past full contact, tested to 20 um past it (2008, Fig. 7).
-#   Fernandez 2026: 0.5 mm blunt-end diameter, "inclination angle" 60 deg, 10-500 um. Fig. 1C draws
-#     it from the surface (alpha = 30 deg); their Eq. 10 as printed fits it from the axis (60 deg).
-#   Briscoe & Sebastian 1993: the Shore A tip (SHORE_A) from first contact (hardness 100) to
-#     contact with its shank, a = c (hardness 30, h = 1.7576 mm in their Eq. 8).
-#   Briscoe 1994: b = 0.33 mm at 35 deg included, b = 0.26 mm at 90 deg included, h = 1 mm.
-#   Sirghi 2026: from near zero depth to 100 nm at theta 35 deg, b 28.4 nm, and 300 nm at
-#     theta 20 deg, b 27.4 nm (Figs. 5, 7).
-#   Kontomaris 2023: simulated h_max 100-2000 nm on h_tip 50 nm; Fig. 1c domain up to 100.
-#     Here xi = h_max / h_tip, with h_tip = b / tan(theta) from their Fig. 1b.
+# Published xi ranges, from what each paper prints:
+#   Herbert 2008, 2009: 103 um punch, 60 deg (reference not stated); 3 um past full contact adopted, tested to 20 um (2008, Fig. 7).
+#   Fernandez 2026: 0.5 mm blunt end, 60 deg, 10-500 um; Fig. 1C draws it from the surface, Eq. 10 fits it from the axis.
+#   Briscoe & Sebastian 1993: Shore A tip from first contact to shank contact (hardness 30, h = 1.7576 mm, Eq. 8).
+#   Briscoe 1994: b = 0.33 mm at 35 deg and 0.26 mm at 90 deg included, h = 1 mm.
+#   Sirghi 2026: to 100 nm at theta 35 deg, b 28.4 nm; to 300 nm at 20 deg, b 27.4 nm (Figs. 5, 7).
+#   Kontomaris 2023: h_max 100-2000 nm on h_tip 50 nm (Fig. 1c to 100); xi = h_max / h_tip, h_tip = b / tan(theta) (Fig. 1b).
 PUBLISHED = {
     "herbert": {30.0: (xi_of(3.0, 51.5, 30.0), xi_of(20.0, 51.5, 30.0)),
                 60.0: (xi_of(3.0, 51.5, 60.0), xi_of(20.0, 51.5, 60.0))},
@@ -113,10 +104,14 @@ def report():
     return text
 
 
+AREA_LINE = dict(color="0.45", ls=":", lw=3.15)                 # 1 % area limit
+LOAD_LINE = dict(color="0.45", ls=(0, (6, 3)), lw=2.6)           # 1 % load limit
+
+
 def threshold_lines(axes, xi_area, xi_load):
     for ax in axes:
-        for xi in (xi_area, xi_load):
-            ax.axvline(xi, color="0.45", ls=":", lw=3.15, zorder=0)
+        ax.axvline(xi_area, zorder=0, **AREA_LINE)
+        ax.axvline(xi_load, zorder=0, **LOAD_LINE)
 
 
 def plot_load(ax, c):
@@ -124,7 +119,7 @@ def plot_load(ax, c):
     xi = an.xi_from_radius_ratio(x)
     ax.plot(xi, an.load_ratio(x), color=c[0], lw=6.12, label="Analytical model [20]")
     grid = np.logspace(np.log10(XI_LIM[0]), np.log10(XI_LIM[1]), 400)
-    ax.plot(grid, 1.0 + grid**2 / 6.0, color=c[1], lw=5.25, ls="--", label=r"Flat-punch expansion, $1 + \xi^2/6$")
+    ax.plot(grid, 1.0 + grid**2 / 6.0, color=c[1], lw=5.25, ls="--", label=r"Small-$\xi$ expansion, $1 + \xi^2/6$")
     ax.plot(grid, (2.0 / np.pi) * (1.0 + grid / 2.0), color=c[2], lw=5.25, ls="-.",
             label=r"Polynomial law, $(2/\pi)(1 + \xi/2)$")
     ax.plot(grid, grid / np.pi, color=c[3], lw=4.38, ls=(0, (1, 1.5)), label=r"Complete cone, $\xi/\pi$")
@@ -134,8 +129,8 @@ def plot_load(ax, c):
     ax.set_yticks([0.5, 1, 2, 5, 10, 20, 50])
     ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:g}"))
     ax.yaxis.set_minor_formatter(FuncFormatter(lambda v, _: ""))
-    ax.plot([], [], color="0.45", ls=":", lw=3.15,
-            label=r"1\% excess: area at $\xi = 0.10$, load at $\xi = 0.25$")   # the dotted lines of every panel
+    ax.plot([], [], label=r"1\% area excess, $\xi = 0.10$", **AREA_LINE)     # the vertical lines of every panel
+    ax.plot([], [], label=r"1\% load excess, $\xi = 0.25$", **LOAD_LINE)
     ax.legend(loc="upper left", fontsize=FONT_SMALL, **OPAQUE_LEGEND)
 
 

@@ -9,7 +9,7 @@ SKIP_FIELDS=(--exclude='*.h5' --exclude='*.xdmf')
 
 mkdir -p "$LOCAL/results_koa" "$LOCAL/logs/koa"
 rsync -az "${SKIP_FIELDS[@]}" "$KOA:$KOA_DEST/results_koa/" "$LOCAL/results_koa/"
-# Ensure it exists, so an rsync failure means a real error (set -e stops the script)
+# Create it so an rsync failure is a real error (set -e)
 ssh "$KOA" "mkdir -p $KOA_DEST/results_imperfect"
 rsync -az "${SKIP_FIELDS[@]}" "$KOA:$KOA_DEST/results_imperfect/" "$LOCAL/results_imperfect/"
 rsync -az "$KOA:$KOA_DEST/logs/" "$LOCAL/logs/koa/"

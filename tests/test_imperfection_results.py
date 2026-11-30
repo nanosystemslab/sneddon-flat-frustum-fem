@@ -44,7 +44,6 @@ def test_an_interaction_shows_as_the_difference():
 
 
 def test_the_cone_is_counted_once_for_the_frustum():
-    """The frustum's cone change c is counted once: (1 + rho)(1 + tau)(1 + c) - 1."""
     rho, tau, c = -0.001, 0.0002, 0.0003
     composite, rounding, tilt, aligned = runs(rho=rho, tau=tau)
     depths = (0.1, 0.5)
@@ -70,7 +69,6 @@ def ring(phi_deg, edge_nm):
 
 
 def test_edge_change_reads_the_tilted_ring_against_the_aligned_one():
-    """A uniform 2 nm under-read of the flank strip cancels in the tilt's change."""
     phi = ir.np.array([2.5, 92.5, 177.5])
     deg, D = 1.0, 0.8425
     est = [1e3 * ir.an.tilted_flank_width(ir.np.radians(p), D, ir.np.radians(deg), ir.B, ir.ALPHA) for p in phi]
@@ -96,7 +94,6 @@ def test_a_tilted_run_is_read_against_the_aligned_run_of_its_own_folder_kind():
 
 
 def test_the_fec_fp_ratio_skips_a_frustum_only_rerun(tmp_path, monkeypatch):
-    """tilt_*_edge folders rerun only the frustum, so they have no FP to divide by."""
     import json
     both = {"results": {"fp": rows([(0.5, 1.0)]), "fec": rows([(0.5, 1.001)])}}
     fec_only = {"results": {"fec": rows([(0.5, 1.001)])}}

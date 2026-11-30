@@ -1,7 +1,4 @@
-"""
-Rounded edge and tilt on the rigid-punch contact FEM, on small coarse meshes, against
-exact geometry and the analytical solutions (MDR rounded edge; tilted flat punch).
-"""
+"""Rounded edge and tilt on the rigid-punch contact FEM against exact geometry and the analytical solutions."""
 
 import json
 import os
@@ -11,6 +8,7 @@ import sys
 
 import numpy as np
 import pytest
+pytest.importorskip("dolfinx")  # FEM test: needs FEniCSx (README, Dependencies)
 from mpi4py import MPI
 
 import frustum_analytical as an
@@ -180,7 +178,7 @@ def test_trailing_side_lifts_off_below_the_liftoff_depth(half):
 
 
 def test_depths_can_start_above_the_surface_when_tilted(half):
-    # The leading edge touches first with the face centre still above the surface: D < 0
+    # The leading edge touches first with the face center still above the surface: D < 0
     model = _model(half, "fp", sector_deg=180.0, tilt=THETA)
     offset = an.first_contact_offset(THETA, B)
     res = fc.solve_depth(model, -0.5 * offset)
@@ -255,7 +253,6 @@ def test_driver_passes_its_newton_limit_to_the_solver(tmp_path):
 
 
 def test_mesh_only_records_the_run_mesh_and_solves_nothing(tmp_path):
-    # --mesh-only: the solve's mesh, no solve
     args = ["--L-factor", "10", "--hmin-nm", "100", "--growth", "0.6", "--rounding-nm", "1000", "--band-nm", "24"]
     domain, _, _ = fc.build_mesh(10.0, 0.1, 0.6, MPI.COMM_WORLD, h_max_factor=0.2, band=0.024, band_inner=1.0,
                                  sector_deg=fc.SECTOR_DEG)

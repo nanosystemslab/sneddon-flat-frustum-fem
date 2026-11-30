@@ -1,8 +1,6 @@
-"""
-Mesh convergence of the frustum at one depth: contact edge a - b and F_FEC/F_FP - 1 against h_min, with power-law limits and the handbook at D and at the FEM-load-equivalent depth D (1 + e_FP).
+"""Mesh convergence of the frustum at one depth: a - b and F_FEC/F_FP - 1 against h_min, with power-law limits.
 
-Usage (from the repo root):
-    python scripts/figures/plot_convergence.py [results_koa] [--out-dir figures_contact] [--depth-nm 842.5]
+Usage: python scripts/figures/plot_convergence.py [results_koa] [--out-dir figures_contact] [--depth-nm 842.5]
 """
 import argparse
 import sys

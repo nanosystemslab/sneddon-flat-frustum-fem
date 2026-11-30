@@ -1,8 +1,6 @@
-"""
-Analytical rounded-edge, tilt and edge-strain numbers quoted in the paper.
+"""Analytical rounded-edge, tilt and edge-strain numbers quoted in the paper.
 
-Usage (from the repo root):
-    python scripts/imperfection_tables.py | tee figures_contact/imperfection_analytic.txt
+Usage: python scripts/imperfection_tables.py | tee figures_contact/imperfection_analytic.txt
 """
 import sys
 from pathlib import Path

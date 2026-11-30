@@ -1,7 +1,4 @@
-"""
-The frustum with no slip, by superposing infinitesimal flat punches (handbook
-Sect. 2.6.1). Expected values are closed forms and the handbook's own results.
-"""
+"""The no-slip frustum by superposed flat punches (handbook Sect. 2.6.1), against closed forms and the handbook's results."""
 
 import numpy as np
 import pytest

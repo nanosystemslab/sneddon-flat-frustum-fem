@@ -1,8 +1,6 @@
-"""
-Rigid frustum with no slip on an elastic half-space (handbook Sect. 2.6.1 method,
-Popov, Hess & Willert 2019): A = a / b at xi = D tan(alpha) / b from
-    A - 1 = int_0^xi [1 - f(A(xi) / A(xi'))] dxi',
-f the no-slip flat-punch surface displacement (Eq. 2.143). F_FEC / F_FP is the mean of A.
+"""Rigid frustum with no slip on an elastic half-space (handbook Sect. 2.6.1, Popov, Hess & Willert 2019).
+
+A = a / b solves A - 1 = int_0^xi [1 - f(A(xi) / A(xi'))] dxi', f from Eq. 2.143; F_FEC / F_FP is the mean of A.
 """
 
 from functools import lru_cache
@@ -65,10 +63,7 @@ def xi_grid(xi_max, n, start=1e-2):
 
 
 def radius_ratio(xis, nu):
-    """
-    A = a / b on the grid xis. Takes the largest root by scanning, since the
-    bonded-edge oscillation can give several roots near the previous radius.
-    """
+    """Largest root A = a / b on xis, by scanning (the bonded-edge oscillation can give several roots)."""
     kernel = _kernel_table(_oscillation_index(nu))
     a = np.ones(len(xis))
     dxi = np.diff(xis, prepend=0.0)

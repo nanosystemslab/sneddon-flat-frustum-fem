@@ -5,10 +5,8 @@ indentation of an elastic half-space by a **flat-end conical (FEC) punch**,
 or truncated cone, and by the **flat-end cylindrical punch (FP)** of the
 same face radius. The code backs the paper
 
-> E. J. Rocheville and J. J. Brown, *Analytical Criterion and Finite Element Verification of a Flat-End
-> Conical and Flat-End Cylindrical Punch Assumption with Edge
-> Rounding, Tilt, and Punch Compliance* (revision under review,
-> Journal of Materials Research).
+> E. J. Rocheville and J. J. Brown, *Evaluating Assumptions of Edge Rounding, Tilt, and Punch Compliance on Flat-End Indentation*
+> (revision under review, Journal of Materials Research).
 
 It holds:
 
@@ -22,8 +20,8 @@ It holds:
   compliance against its height;
 - the no-slip frustum (handbook §2.6) as the other friction limit.
 
-The code of the submitted version (v0.2.4: bonded FEM, Sneddon derivation)
-is kept as the legacy files listed at the end.
+The code of the submitted version (bonded FEM, Sneddon derivation) is at
+tag `v0.2.4`.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.20129441.svg)](https://doi.org/10.5281/zenodo.20129441)
@@ -50,13 +48,11 @@ sneddon-flat-frustum-fem/
 │   ├── imperfection_tables.py  # analytical numbers of the rounding, tilt, edge-strain and friction statements
 │   ├── imperfect_progress.py   # tilted and composite runs read from their Koa logs
 │   ├── elastic_vs_rigid.py     # elastic against rigid punch on the same mesh: loads, reciprocity, compliance split
-│   ├── coupling_check.py       # coarse checks of the coupling (stiff punch = rigid, force balance)
 │   ├── manuscript_numbers.py   # checks that FEM numbers quoted in the manuscript match the results
 │   ├── mesh_quality.py         # edge aspect ratios of the series meshes
 │   └── radial_displacement.py  # the substrate's radial surface displacement at the edge
 ├── tests/                      # pytest suite (FEM tests use small meshes)
-├── hpc/koa/                    # container recipe, SLURM scripts and the manifests of every production run
-└── (legacy v0.2.4 files, below)
+└── hpc/koa/                    # container recipe, SLURM scripts and the manifests of every production run
 ```
 
 ## Dependencies
@@ -97,51 +93,52 @@ Production runs went through `hpc/koa/` (see its README): each
 (`imperfect_contact.py`). The paper's settings are growth G = 0.3, a 12 nm
 flank strip, L = 100 b, κ0 = 1e3, and depths up to 842.5 nm (5 % mean
 contact strain). `manifest_quad.txt` checks the contact quadrature degree
-(`--contact-quad-degree`). The elastic punch and the rigid run it is compared with were
-run locally:
+(`--contact-quad-degree`) and `manifest_angle.txt` the frustum at 52° and 72°.
+The elastic punch with the datasheet diamond (E = 1140 GPa, ν = 0.07) ran from
+`manifest_elastic_datasheet.txt` with `run_elastic_punch.slurm`, into
+`results_elastic_punch/<name>/`. The rigid runs it is compared with, on the same
+meshes, were run locally:
 
 ```bash
 mkdir -p figures_contact
-python elastic_punch_contact.py --hmin-nm 4 --growth 0.3 --band-nm 12 --out-dir results_elastic_punch/band12_h4_g0.3
 python frustum_contact.py --L-factor 100 --hmin-nm 4 --growth 0.3 --band-nm 12 --out-dir results_frustum_contact/band12_h4_g0.3
-python scripts/elastic_vs_rigid.py results_elastic_punch/band12_h4_g0.3 results_frustum_contact/band12_h4_g0.3 \
-    | tee figures_contact/elastic_vs_rigid_h4.txt
-python punch_height_compliance.py         # before plot_imperfections.py, which reads its table
+python frustum_contact.py --L-factor 100 --hmin-nm 8 --growth 0.3 --band-nm 12 --out-dir results_frustum_contact/band12_h8_g0.3
+python scripts/elastic_vs_rigid.py results_elastic_punch/band12_h4_g0.3_dia1140 results_frustum_contact/band12_h4_g0.3 \
+    | tee figures_contact/elastic_vs_rigid_h4_dia1140.txt
+python scripts/elastic_vs_rigid.py results_elastic_punch/band12_h8_g0.3_E3GPa_dia1140 results_frustum_contact/band12_h8_g0.3 \
+    | tee figures_contact/elastic_vs_rigid_h8_E3GPa_dia1140.txt     # the 3 GPa substrate
+python punch_height_compliance.py --out figures_contact/punch_height_compliance.txt   # before Fig. 4, which reads it
 ```
 
 Then, from the repo root (outputs in `figures_contact/`):
 
 | Paper item | Command |
 |---|---|
-| ξ map | `python scripts/figures/plot_xi_map.py` |
-| FEM against the handbook | `python plot_contact_figures.py results_koa/<finest run>` |
-| Convergence | `python scripts/figures/plot_convergence.py results_koa` |
-| Error budget | `python analyze_convergence.py results_koa` |
-| Elastic punch | `python scripts/figures/plot_elastic_punch.py <elastic run> <rigid run>` |
-| Rounded edge, tilt, punch height | `python scripts/figures/plot_imperfections.py` |
-| Rounding and tilt tables | `python scripts/imperfection_results.py` |
-| Analytical statements | `python scripts/imperfection_tables.py \| tee figures_contact/imperfection_analytic.txt` |
-| Mesh slices (supplement) | `python scripts/figures/plot_mesh_slices.py` |
-| Punch and rounded-edge meshes | `python scripts/figures/plot_punch_mesh.py`, `python scripts/figures/plot_rounded_mesh.py` |
-| Mesh quality | `python scripts/mesh_quality.py` |
+| Fig. 2, FEM against the analytical model | `python plot_contact_figures.py results_koa/band12_h1_g0.3` |
+| Fig. 3, convergence | `python scripts/figures/plot_convergence.py results_koa` |
+| Fig. 4, elastic punch and punch height | `python scripts/figures/plot_elastic_punch.py results_elastic_punch/band12_h4_g0.3_dia1140 results_frustum_contact/band12_h4_g0.3 --height-table figures_contact/punch_height_compliance.txt` |
+| Figs. 5 and 6, rounded edge and tilt | `python scripts/figures/plot_imperfections.py --which rounding,tilt` |
+| Fig. S3, Table 1 (analytical rows), Table S1 | `python scripts/figures/plot_xi_map.py` |
+| Fig. S5, mesh | `python scripts/figures/plot_mesh_slices.py` (`mesh_slices_zoom`) |
+| Table S2, error budget | `python analyze_convergence.py results_koa` |
+| Table S3, elastic punch | the `elastic_vs_rigid.py` outputs above |
+| Table S4 and the rounding, tilt, edge-strain and friction numbers | `python scripts/imperfection_results.py`; `python scripts/imperfection_tables.py \| tee figures_contact/imperfection_analytic.txt` |
+| Mesh quality (SI) | `python scripts/mesh_quality.py` |
+| Radial surface displacement (SI) | `python scripts/radial_displacement.py` |
 
-The polycarbonate indentation comparison in the paper uses the FEM's tilted
-flat-punch curve from `results_imperfect/`; the code that reads the
-instrument data is not part of this repository.
+Fig. 1 and the schematics of Figs. S4 and S6–S8 are drawings, not script
+output. The polycarbonate indentation comparison (Fig. 7, Fig. S9) uses the
+FEM's tilted flat-punch curve from `results_imperfect/`; the code that reads
+the instrument data is not part of this repository.
 
 Result folders and `figures_contact/` are git-ignored and are regenerated by
 the commands above.
 
-## Legacy files (v0.2.4, the submitted version)
+## Submitted version
 
-`sneddon_analytical.py`, `flat_punch.py`, `frustum.py`, `compare_punches.py`,
-`plot_contact_stress_log.py`, `fp_fec_stress_table.py`,
-`sneddon_comparison.py`, `cone_contact_analysis.py` and
-`scripts/figures/{figure1_mesh,plot_displacement_crosssection,plot_von_mises_crosssection,make_scalebars}.py`
-produced the submitted results: a 3-D FEM with the punch bonded to the
-substrate, and the Sneddon (1965) analytical comparison. Nothing in the
-revision imports them. `pyvista` is needed only for the cross-section
-figures. To reproduce the submitted figures, check out tag `v0.2.4`.
+The submitted results (a 3-D FEM with the punch bonded to the substrate, and
+the Sneddon (1965) analytical comparison) came from code that the revision
+replaced. To reproduce them, check out tag `v0.2.4`.
 
 ## License
 

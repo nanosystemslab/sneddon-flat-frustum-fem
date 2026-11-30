@@ -1,6 +1,4 @@
-"""
-Convergence of the Koa studies of frustum_contact.py (mesh, grading, domain size,
-penalty) from results_koa/<run>/simulation_parameters.json.
+"""Convergence of the Koa studies of frustum_contact.py (mesh, grading, domain, penalty).
 
 Usage: python analyze_convergence.py [results_dir]
 """
@@ -13,7 +11,7 @@ import numpy as np
 from scipy.optimize import brentq
 
 DEPTHS_UM = (0.7, 0.8425)            # the reviewer's 700 nm and the 5 % small-strain limit
-# The studies of hpc/koa/manifest_*.txt: the parameters each one holds fixed
+# Parameters each hpc/koa/manifest_*.txt study holds fixed
 MESH = {"L_factor": 100, "growth": 0.3, "kappa0": 1e3, "band_um": 0.0}          # varies h_min
 GROWTH = {"L_factor": 100, "h_min_um": 0.004, "kappa0": 1e3, "band_um": 0.0}    # varies growth
 DOMAIN = {"h_min_um": 0.008, "growth": 0.3, "kappa0": 1e3, "band_um": 0.0}      # varies L
@@ -21,19 +19,14 @@ PENALTY = {"L_factor": 100, "h_min_um": 0.008, "growth": 0.3, "band_um": 0.0}   
 BAND = {"L_factor": 100, "growth": 0.3, "kappa0": 1e3, "band_um": 0.012}        # varies h_min, 12 nm flank band
 REFERENCE = {"L_factor": 100, "h_min_um": 0.004, "growth": 0.3, "kappa0": 1e3}
 DEFAULTS = {"band_um": 0.0,          # older runs have no band key
-            "quadrature_degree": 6}  # nor a quadrature key: they used 6 (mesh_h8 matches quad_q6_h8 exactly)
-QUAD = {"quadrature_degree": 6}     # the studies hold the contact quadrature at the default
+            "quadrature_degree": 6}  # nor a quadrature key: they used 6
+QUAD = {"quadrature_degree": 6}
 for _study in ("MESH", "GROWTH", "DOMAIN", "PENALTY", "BAND"):
     globals()[_study] = {**globals()[_study], **QUAD}
 
 
 def load_runs(results_dir, half_angle_deg=30.0):
-    """
-    {run name: summary} for every finished run (one with a simulation_parameters.json)
-    at the given cone half-angle; the convergence studies are all at 30 deg, and the
-    52 and 72 deg runs (manifest_angle.txt) are another geometry. Runs without the key
-    predate the option and are at 30 deg. half_angle_deg=None keeps every run.
-    """
+    """{run name: summary} of finished runs at half_angle_deg (None keeps all; runs without the key are 30 deg)."""
     runs = {path.parent.name: json.loads(path.read_text())
             for path in sorted(pathlib.Path(results_dir).glob("*/simulation_parameters.json"))}
     if half_angle_deg is None:
@@ -43,7 +36,6 @@ def load_runs(results_dir, half_angle_deg=30.0):
 
 
 def _param(summary, name):
-    """A run parameter (L_factor, h_min_um, growth, kappa0) from its summary."""
     for section in ("geometry", "mesh", "contact"):
         if name in summary.get(section, {}):
             return summary[section][name]
@@ -61,7 +53,7 @@ def series(runs, vary, fixed, punch, D_um, field):
             if field in row:
                 picked.append((_param(summary, vary), row[field]))
     picked.sort(key=lambda pv: -pv[0])
-    unique = []                      # repeat runs of one setting (e.g. quad_q6 = mesh_h8) count once
+    unique = []                      # repeat runs of one setting count once
     for p, v in picked:
         if unique and np.isclose(unique[-1][0], p):
             if not np.allclose(unique[-1][1], v, rtol=1e-9, atol=1e-12):

@@ -1,7 +1,4 @@
-"""
-scripts/imperfect_progress.py on a composite log: the aligned sharp-baseline FP rows
-must not be read at the run's tilt.
-"""
+"""scripts/imperfect_progress.py on a composite log: aligned sharp-baseline FP rows are not read at the run's tilt."""
 import sys
 from pathlib import Path
 

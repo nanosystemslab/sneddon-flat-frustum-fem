@@ -77,7 +77,6 @@ def test_script_writes_the_paper_figure_when_given_the_compliance_table(runs, tm
 
 
 def test_the_surface_panel_is_labelled_by_the_top_displacement(runs):
-    """D is the face-centre depth; under an elastic punch the prescribed 842.5 nm is the top's."""
     el, rg, compliance = runs
     fig = pep.plot_with_height(el, rg, D, compliance)
     titles = [ax.get_legend().get_title().get_text() for ax in fig.axes if ax.get_legend() is not None]

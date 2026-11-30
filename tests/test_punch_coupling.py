@@ -1,12 +1,10 @@
-"""
-Tests for elastic_punch_contact.py's coupled punch-substrate solve on coarse sector meshes,
-against the rigid punch, equilibrium and compliance bounds (frustum at 4.8 um, as elsewhere).
-"""
+"""Tests for elastic_punch_contact.py's coupled punch-substrate solve on coarse sector meshes (frustum at 4.8 um)."""
 
 import json
 
 import numpy as np
 import pytest
+pytest.importorskip("dolfinx")  # FEM test: needs FEniCSx (README, Dependencies)
 from mpi4py import MPI
 
 import elastic_punch_contact as ep
@@ -89,7 +87,7 @@ def test_shaft_contact_and_base_carry_the_same_load(diamond):
 
 
 def test_coupled_solve_converges_in_a_few_passes(diamond):
-    # Unrelaxed contraction per pass: 0.44 cylinder, 0.22 frustum (scripts/coupling_check.py)
+    # Unrelaxed contraction per pass: 0.44 cylinder, 0.22 frustum
     _, _, _, _, res = diamond
     assert res["coupling_misfit"][-1] <= 1e-8
     assert len(res["coupling_misfit"]) == res["coupling_iterations"] <= 12
@@ -100,7 +98,7 @@ def test_diamond_punch_shortens_by_its_shaft_and_part_of_a_half_space_tip(diamon
     # complementary energy), above by adding the half-space tip F / (2 b E*)
     punch, substrate, _, rigid, res = diamond
     H, E, nu = ep.H_FACTOR * B, ep.E_PUNCH, ep.NU_PUNCH
-    R = B if punch == "fp" else B + H * np.tan(fc.ALPHA)       # radius at the top
+    R = B if punch == "fp" else B + H * np.tan(fc.ALPHA)
     M = E * (1 - nu) / ((1 + nu) * (1 - 2 * nu))
     p, area = fc.ring_pressure(substrate, _rings(punch))
     shortening = np.dot(p * area, res["rise"]) / np.sum(p * area)

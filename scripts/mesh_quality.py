@@ -1,8 +1,6 @@
-"""
-Element aspect ratios of the frustum_contact.py refinement and flank-band meshes, near the punch (limit 3:1) and far away (10:1).
+"""Element aspect ratios of the frustum_contact.py meshes near the punch (limit 3:1) and far away (10:1); writes <out-dir>/mesh_quality.csv.
 
-Writes <out-dir>/mesh_quality.csv. Usage (from the repo root):
-    python scripts/mesh_quality.py [--out-dir figures_contact] [--only band12_h4,mesh_h4]
+Usage: python scripts/mesh_quality.py [--out-dir figures_contact] [--only band12_h4,mesh_h4]
 """
 import argparse
 import csv

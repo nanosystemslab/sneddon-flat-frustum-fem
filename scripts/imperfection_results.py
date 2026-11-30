@@ -1,8 +1,6 @@
-"""
-Rounded-edge and tilted-punch runs in results_imperfect/ against the analytical values; writes
-figures_contact/imperfection_fem.txt. Pairs of runs on different meshes are marked "*".
+"""Rounded-edge and tilted-punch runs in results_imperfect/ against the analytical values; "*" marks pairs on different meshes.
 
-Usage (from the repo root): python scripts/imperfection_results.py
+Usage: python scripts/imperfection_results.py
 """
 import json
 import re
@@ -119,15 +117,12 @@ def tilted_ratio_section():
 
 
 def stiffness(rows):
-    """Load per centre depth, averaged over the rows of an aligned sharp flat punch."""
+    """Load per center depth, averaged over the rows of an aligned sharp flat punch."""
     return np.mean([r["F_fem_uN"] / r["D_um"] for r in rows if r["D_um"] > 0.0])
 
 
 def composite_additivity(composite, rounding, tilt, aligned):
-    """Whether rounding and tilt add at equal centre depth.
-
-    Takes the loaded combined, rounded, tilted and aligned runs; returns per punch and depth the combined change,
-    each part, the cone's own change, and the combined change minus (1 + rounding)(1 + tilt)/(1 + cone) - 1."""
+    """Whether rounding and tilt add at equal center depth: per punch and depth, combined minus (1 + rounding)(1 + tilt)/(1 + cone) - 1."""
     k = stiffness(composite["results"]["fp_sharp"])
     k0 = stiffness(aligned["results"]["fp"])
     out = []

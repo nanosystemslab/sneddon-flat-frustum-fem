@@ -35,14 +35,23 @@ abstract: >
   and Punch Compliance on Flat-End Indentation".
 version: "0.3.0"
 date-released: "2026-11-29"
-doi: "10.5281/zenodo.20129441"   # concept DOI — always resolves to the latest version
+doi: "10.5281/zenodo.24674788"   # concept DOI — always resolves to the latest version
 identifiers:
   - type: doi
+    value: "10.5281/zenodo.24674788"
+    description: "Concept DOI (latest version, from v0.3.0)"
+  - type: doi
+    value: "10.5281/zenodo.24674789"
+    description: "Version DOI for v0.3.0, the version of the JMR paper"
+  - type: doi
     value: "10.5281/zenodo.20129441"
-    description: "Concept DOI (latest version)"
+    description: "Concept DOI of the earlier releases, v0.2.2 to v0.2.4"
   - type: doi
     value: "10.5281/zenodo.20129442"
     description: "Version DOI for v0.2.2"
+  - type: doi
+    value: "10.5281/zenodo.20129528"
+    description: "Version DOI for v0.2.3"
   - type: doi
     value: "10.5281/zenodo.20673058"
     description: "Version DOI for v0.2.4"

@@ -24,10 +24,13 @@ The code of the submitted version (bonded FEM, Sneddon derivation) is at
 tag `v0.2.4`.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.20129441.svg)](https://doi.org/10.5281/zenodo.20129441)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24674788.svg)](https://doi.org/10.5281/zenodo.24674788)
 
 The badge is the **concept DOI**, which always resolves to the latest
-archived release.
+archived release. The paper's version, v0.3.0, is
+[10.5281/zenodo.24674789](https://doi.org/10.5281/zenodo.24674789). Releases
+v0.2.2–v0.2.4 are archived under the earlier concept DOI
+[10.5281/zenodo.20129441](https://doi.org/10.5281/zenodo.20129441).
 
 ## Layout
 
@@ -151,10 +154,11 @@ Please cite the archived Zenodo release; `CITATION.cff` is read by GitHub's
 
 ```text
 Rocheville, E. J. (2026). sneddon-flat-frustum-fem [Computer software].
-Zenodo. https://doi.org/10.5281/zenodo.20129441
+Zenodo. https://doi.org/10.5281/zenodo.24674788
 ```
 
-To pin one archived snapshot, use that release's version DOI.
+To pin one archived snapshot, use that release's version DOI, e.g.
+https://doi.org/10.5281/zenodo.24674789 for v0.3.0, the version of the paper.
 
 ## Author
 
